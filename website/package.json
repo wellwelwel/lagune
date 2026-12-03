@@ -36,7 +36,7 @@
     "@paper-design/shaders": "^0.0.82",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/mdx": "^2.0.14",
-    "@types/node": "^26.6.10",
+    "@types/node": "^26.6.11",
     "@types/prismjs": "^1.26.6",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
