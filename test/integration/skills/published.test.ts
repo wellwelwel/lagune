@@ -1,6 +1,5 @@
 import type { PublishedText } from '../../../src/types/test.js';
-import { readdir, readFile } from 'node:fs/promises';
-import { sep } from 'node:path';
+import { readFile } from 'node:fs/promises';
 import { describe, it, strict } from 'poku';
 import { loadVersion } from '../../../src/core/version.js';
 import {
@@ -9,7 +8,7 @@ import {
   toolBehind,
 } from '../../../src/mcp/tools.js';
 import { listFolderFiles } from '../plugins/__utils__.js';
-import { packageRoot } from './__utils__.js';
+import { folderOf, packageRoot } from './__utils__.js';
 
 const COMMANDS = [
   'lagune',
@@ -39,7 +38,10 @@ const TOOL_CALL = /`(lagune_\w+)` with `command` set to `([a-z]+)`/g;
 const SHORT_FLAG = /(?:^|\s)-[a-zA-Z](?=\s|$)/;
 const SHORT_FLAG_ARGUMENT = /"-[a-zA-Z]"/g;
 const PLACEHOLDER = /^<[a-z]+>$/;
-const folders = (await readdir(new URL('skills/', packageRoot))).toSorted();
+const skillFiles = await listFolderFiles('skills');
+const folders = [
+  ...new Set(skillFiles.map((path) => folderOf(path.slice('skills/'.length)))),
+].toSorted();
 
 const readPublished = async (): Promise<PublishedText[]> => {
   const files = await Promise.all(PUBLISHED_FOLDERS.map(listFolderFiles));
@@ -80,25 +82,21 @@ const isPrefixed = (call: string): boolean => {
   );
 };
 
-await describe('the published skills', async () => {
+describe('the published skills', () => {
   it('are the nine commands', () => {
     strict.deepStrictEqual(folders, COMMANDS);
   });
 
   for (const folder of COMMANDS)
-    await it(`ship ${folder} with only its own files`, async () => {
-      const files = (
-        await readdir(new URL(`skills/${folder}/`, packageRoot), {
-          recursive: true,
-        })
-      )
-        .map((file) => file.split(sep).join('/'))
+    it(`ship ${folder} with only its own files`, () => {
+      const prefix = `skills/${folder}/`;
+      const files = skillFiles
+        .filter((path) => path.startsWith(prefix))
+        .map((path) => path.slice(prefix.length))
         .toSorted();
       const expected = [
         'SKILL.md',
-        ...(KEPT_FROM_THE_MODEL.includes(folder)
-          ? ['agents', 'agents/openai.yaml']
-          : []),
+        ...(KEPT_FROM_THE_MODEL.includes(folder) ? ['agents/openai.yaml'] : []),
         ...(FILLS_A_TEMPLATE.includes(folder) ? ['template.md'] : []),
       ].toSorted();
 

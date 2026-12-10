@@ -78,11 +78,36 @@ const listFiles = async (directory: string): Promise<string[]> => {
     );
 };
 
-/** Every file a repository folder holds, as a path from the repository root */
-export const listFolderFiles = async (folder: string): Promise<string[]> =>
-  (await listFiles(join(repositoryRoot, folder))).map(
-    (path) => `${folder}/${path}`
+/** Every file git ignores in a repository folder, such as what a file manager leaves behind */
+const listIgnored = async (folder: string): Promise<Set<string>> => {
+  const { stdout } = await run(
+    'git',
+    [
+      'ls-files',
+      '-z',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--',
+      folder,
+    ],
+    { cwd: repositoryRoot }
   );
+
+  return new Set(stdout.split('\0').filter((path) => path.length > 0));
+};
+
+/** Every file a repository folder holds that git does not ignore, as a path from the repository root */
+export const listFolderFiles = async (folder: string): Promise<string[]> => {
+  const [files, ignored] = await Promise.all([
+    listFiles(join(repositoryRoot, folder)),
+    listIgnored(folder),
+  ]);
+
+  return files
+    .map((path) => `${folder}/${path}`)
+    .filter((path) => !ignored.has(path));
+};
 
 export const listSkillFiles = (): Promise<string[]> =>
   listFolderFiles('skills');

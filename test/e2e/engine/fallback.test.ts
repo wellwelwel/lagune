@@ -1,7 +1,10 @@
-import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
-import { delimiter, join } from 'node:path';
+import { exec } from 'node:child_process';
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
 import { env } from 'node:process';
 import { pathToFileURL } from 'node:url';
+import { promisify } from 'node:util';
 import { describe, it, strict } from 'poku';
 import { ENGINE, IS_WINDOWS, newWorkspace, runEngine } from './__utils__.js';
 
@@ -12,6 +15,12 @@ const MANIFEST = JSON.stringify({
   files: [],
   categories: ['owasp'],
 });
+const FROZEN_PACKAGE = JSON.stringify({
+  name: 'lagune',
+  version: '0.15.0',
+  type: 'module',
+  bin: { lagune: 'bin.js' },
+});
 const FROZEN_EXIT = 7;
 const FROZEN_STUB = `#!/usr/bin/env node
 process.stdout.write('frozen ' + JSON.stringify(process.argv.slice(2)) + '\\n');
@@ -20,63 +29,47 @@ process.exitCode = ${FROZEN_EXIT};
 const PLANTED_NPX = `#!/usr/bin/env node
 process.stdout.write('planted\\n');
 `;
-/** In a batch file that npx runs by a quoted name, %~dp0 is wrong outside a subroutine */
-const FROZEN_SHIM = [
-  '@ECHO off',
-  'GOTO start',
-  ':find_dp0',
-  'SET dp0=%~dp0',
-  'EXIT /b',
-  ':start',
-  'SETLOCAL',
-  'CALL :find_dp0',
-  '',
-  'IF EXIST "%dp0%\\node.exe" (',
-  '  SET "_prog=%dp0%\\node.exe"',
-  ') ELSE (',
-  '  SET "_prog=node"',
-  ')',
-  '',
-  'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & set PATHEXT=%PATHEXT:;.JS;=;% & "%_prog%"  "%dp0%\\..\\lagune\\bin.js" %*',
-  '',
-].join('\r\n');
 const PLANTED_NPX_SHIM = '@echo planted\r\n';
 const SELF_STUB = `#!/usr/bin/env node
 await import(${JSON.stringify(pathToFileURL(ENGINE).href)});
 `;
 const HANDOFF_NOTICE = 'lagune@0.15.0 answers here';
+const HANDOFF_STOPPED =
+  'the hand-off stopped rather than starting itself again';
+const NPM_INSTALL =
+  'npm install --prefix . --install-links --no-save --no-package-lock --ignore-scripts --offline --no-audit --no-fund ../frozen';
+// npm is a .cmd script on Windows, which only a shell starts
+const runInShell = promisify(exec);
 
-/** Links the frozen bin as npm does: a symlink on POSIX, a cmd shim on Windows */
-const linkFrozenBin = (bin: string): Promise<void> =>
-  IS_WINDOWS
-    ? writeFile(join(bin, 'lagune.cmd'), FROZEN_SHIM)
-    : symlink('../lagune/bin.js', join(bin, 'lagune'));
+/** A project where npm itself installed the frozen version, with the bin links it writes on each platform */
+const installedByNpm = async (bin: string): Promise<string> => {
+  const root = await mkdtemp(join(tmpdir(), 'lagune-frozen-'));
+  const project = join(root, 'project');
 
-const installFrozen = async (
-  workspace: string,
-  bin: string = FROZEN_STUB
-): Promise<void> => {
-  const stub = join(workspace, 'node_modules/lagune');
+  await mkdir(join(root, 'frozen'));
+  await mkdir(project);
+  await writeFile(join(root, 'frozen/package.json'), FROZEN_PACKAGE);
+  await writeFile(join(root, 'frozen/bin.js'), bin, { mode: 0o755 });
+  await runInShell(NPM_INSTALL, { cwd: project });
 
-  await mkdir(stub, { recursive: true });
-  await mkdir(join(workspace, 'node_modules/.bin'), { recursive: true });
-  await writeFile(
-    join(stub, 'package.json'),
-    JSON.stringify({
-      name: 'lagune',
-      version: '0.15.0',
-      type: 'module',
-      bin: { lagune: 'bin.js' },
-    })
-  );
-  await writeFile(join(stub, 'bin.js'), bin, { mode: 0o755 });
-  await linkFrozenBin(join(workspace, 'node_modules/.bin'));
+  return project;
 };
 
-const installedProject = async (bin?: string): Promise<string> => {
+const [frozenInstall, selfInstall] = await Promise.all([
+  installedByNpm(FROZEN_STUB),
+  installedByNpm(SELF_STUB),
+]);
+
+const installFrozen = (
+  workspace: string,
+  install: string = frozenInstall
+): Promise<void> =>
+  cp(install, workspace, { recursive: true, verbatimSymlinks: true });
+
+const installedProject = async (install?: string): Promise<string> => {
   const workspace = await newWorkspace();
 
-  await installFrozen(workspace, bin);
+  await installFrozen(workspace, install);
   await mkdir(join(workspace, '.lagune'), { recursive: true });
   await writeFile(join(workspace, '.lagune/manifest.json'), MANIFEST);
 
@@ -137,11 +130,12 @@ await describe('a manifest-based project hands its commands to the frozen versio
   });
 
   await it('never hands off to itself when npx answers the frozen version with this one', async () => {
-    const workspace = await installedProject(SELF_STUB);
+    const workspace = await installedProject(selfInstall);
     const run = await runEngine(workspace, ['update']);
 
     strict.strictEqual(run.code, 1);
     strict.strictEqual(run.stderr.split(HANDOFF_NOTICE).length - 1, 1);
+    strict(run.stderr.includes(HANDOFF_STOPPED));
   });
 });
 
@@ -152,6 +146,7 @@ await describe('the hand-off never runs an npx the project plants', async () => 
     const run = await runEngine(workspace, ['pull'], { env: planted });
 
     strict.strictEqual(run.stdout.includes('planted'), false);
+    strict(run.stdout.includes(`frozen ${JSON.stringify(['pull'])}\n`));
   });
 });
 
@@ -236,3 +231,9 @@ await describe('a project without a manifest never reaches the frozen version', 
     strict(run.stdout.includes('npx lagune@0.15.0 migrate'));
   });
 });
+
+await Promise.all(
+  [frozenInstall, selfInstall].map((install) =>
+    rm(dirname(install), { recursive: true, force: true })
+  )
+);
