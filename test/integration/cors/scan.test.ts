@@ -53,4 +53,36 @@ await describe('cors scan surfaces bypassable origin allowlists as review leads'
     );
     strict.deepStrictEqual(report.findings, []);
   });
+
+  await it('names an open host end and an unescaped dot, compiled or quoted as a regex, and spares plain URLs', async () => {
+    const workspace = await newWorkspace();
+
+    await writeFiles(workspace, {
+      'open.js': 'const ok = /^https:\\/\\/app\\.example\\.com/.test(origin);',
+      'dot.js': 'const ok = /^https:\\/\\/app.example.com$/.test(origin);',
+      'match.py': 'ok = re.match("https://app.example.com", origin)',
+      'origin.go': 'var allowed = "^https://app\\\\.example\\\\.com"',
+      'urls.js':
+        'const origins = ["https://app.example.com"];\nfetch("https://api.example.com/v1?page=2");',
+    });
+
+    const report = await scanReport(
+      workspace,
+      [workspace],
+      SOURCE_FILTER,
+      analyze,
+      'cors'
+    );
+
+    strict.deepStrictEqual(
+      report.review.map(({ file, detail }) => `${file}: ${detail}`).toSorted(),
+      [
+        'dot.js: ^https:\\/\\/app.example.com$ (unescaped dot in the host)',
+        'match.py: https://app.example.com (host open at the end, unescaped dot in the host)',
+        'open.js: ^https:\\/\\/app\\.example\\.com (host open at the end)',
+        'origin.go: ^https://app\\.example\\.com (host open at the end)',
+      ]
+    );
+    strict.deepStrictEqual(report.findings, []);
+  });
 });

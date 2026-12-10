@@ -596,6 +596,11 @@ export type BoundString = {
 
 export type BoundCandidate = RegexCandidate & Omit<BoundString, 'token'>;
 
+export type SourceGates = {
+  proven: (source: string) => boolean;
+  quoted: (source: string) => boolean;
+};
+
 export type ExtractedPatterns = {
   proven: RegexCandidate[];
   bound: BoundCandidate[];

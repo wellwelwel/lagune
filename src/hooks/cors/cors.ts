@@ -1,6 +1,6 @@
 import type { CorsVerdict } from '../../types/hooks/cors.js';
 
-/** A value oracle, not a CORS audit: `safe` means only "not `*`/`null`", never that the handler is correctly configured. Reflection and `endsWith`/substring allowlists are source patterns this value check never sees (the greedy-regex allowlist is the scan's job) */
+/** A value oracle, not a CORS audit: `safe` means only "not `*`/`null`", never that the handler is correctly configured. Reflection and `endsWith`/substring allowlists are source patterns this value check never sees (a regex allowlist is the scan's job) */
 const normalize = (origin: string): string =>
   origin
     .trim()

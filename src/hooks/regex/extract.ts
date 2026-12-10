@@ -5,6 +5,7 @@ import type {
   ExtractedPatterns,
   LiteralMark,
   RegexCandidate,
+  SourceGates,
   SourceReading,
   SourceToken,
 } from '../../types/hooks/regex.js';
@@ -38,6 +39,11 @@ const looksLikeRegex = (source: string): boolean =>
   METACHARACTERS.test(source) &&
   REGEX_TOKENS.test(source);
 
+const REGEX_GATES: SourceGates = {
+  proven: looksLikeRegex,
+  quoted: looksLikeRegex,
+};
+
 export const readingKey = ({ source, flags }: RegexCandidate): string =>
   `${flags}/${source}`;
 
@@ -46,8 +52,7 @@ const keep = (
   source: string,
   flags: string
 ): void => {
-  if (looksLikeRegex(source))
-    out.set(readingKey({ source, flags }), { source, flags });
+  out.set(readingKey({ source, flags }), { source, flags });
 };
 
 const collectSlashLiterals = (
@@ -145,11 +150,13 @@ const quotedCandidates = (
         label,
         callee,
       },
-    }))
-    .filter(({ candidate }) => looksLikeRegex(candidate.source));
+    }));
 
 /** Pulls the regexes a file holds, as the program holds them: the ones its code proves it compiles, and the quoted strings that only look like one, each with the names its code binds it to */
-export const extractPatterns = (source: SourceReading): ExtractedPatterns => {
+export const extractPatterns = (
+  source: SourceReading,
+  gates: SourceGates = REGEX_GATES
+): ExtractedPatterns => {
   const { language } = source;
   const strings = boundStrings(source);
   const quoted = quotedCandidates(source, strings);
@@ -163,9 +170,11 @@ export const extractPatterns = (source: SourceReading): ExtractedPatterns => {
     if (marked) keep(proven, candidate.source, candidate.flags);
 
   return {
-    proven: [...proven.values()],
+    proven: [...proven.values()].filter(({ source }) => gates.proven(source)),
     bound: quoted
-      .filter(({ marked }) => !marked)
+      .filter(
+        ({ marked, candidate }) => !marked && gates.quoted(candidate.source)
+      )
       .map(({ candidate }) => candidate),
     names: [
       ...[...new Set(strings.map(({ names }) => names))].flat(),
@@ -177,9 +186,10 @@ export const extractPatterns = (source: SourceReading): ExtractedPatterns => {
 /** Pulls the distinct sources a file holds that read as a regex, compiled or only quoted, gated to its language */
 export const extractSources = (
   text: string,
-  language: LanguageId
+  language: LanguageId,
+  gates: SourceGates = REGEX_GATES
 ): string[] => {
-  const { proven, bound } = extractPatterns(readSource(text, language));
+  const { proven, bound } = extractPatterns(readSource(text, language), gates);
 
   return [...new Set([...proven, ...bound].map(({ source }) => source))];
 };
