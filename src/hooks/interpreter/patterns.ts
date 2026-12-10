@@ -101,7 +101,7 @@ const SINK_RULES: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
     },
     {
       regex:
-        /\byaml\.unsafe_load\s{0,16}\(|\byaml\.load\s{0,16}\((?![^)\n]{0,200}\b(?:yaml\s{0,16}\.\s{0,16})?(?:C?SafeLoader|BaseLoader)\b)/,
+        /\byaml\.unsafe_load\s{0,16}\(|\byaml\.load\s{0,16}\((?![^\n]{0,400}\b(?:yaml\s{0,16}\.\s{0,16})?(?:C?SafeLoader|BaseLoader)\b)/,
       detail: `yaml.load without a safe loader can instantiate arbitrary objects: ${REVIEW}`,
     },
   ],

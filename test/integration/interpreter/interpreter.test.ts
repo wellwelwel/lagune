@@ -58,6 +58,8 @@ describe('classify flags a YAML load only when no safe loader guards it', () => 
   expectAll('safe', [
     ['yaml.load(stream, Loader=yaml.SafeLoader)', 'python'],
     ['yaml.load(stream, yaml.CSafeLoader)', 'python'],
+    ['yaml.load(request.get_data(), Loader=yaml.SafeLoader)', 'python'],
+    ['yaml.load(open(path), Loader=yaml.SafeLoader)', 'python'],
     ['yaml.safe_load(stream)', 'python'],
   ]);
 });
