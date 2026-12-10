@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.22.0](https://github.com/wellwelwel/lagune/compare/v0.21.0...v0.22.0) (2026-12-10)
+
+
+### Features
+
+* **catalog:** organize the dependency specialization by attack vector ([104756e](https://github.com/wellwelwel/lagune/commit/104756e56a2bad586e7415691d5a11651ff5701b))
+* **catalog:** organize the federation specialization by attack vector ([dee59be](https://github.com/wellwelwel/lagune/commit/dee59bedabf0ad404875fb7eb3efcda29b5f4409))
+* **catalog:** organize the interpreter specialization by attack vector ([205a1dd](https://github.com/wellwelwel/lagune/commit/205a1dd447629cfdcbbff106d200d71e0a91b86d))
+* **catalog:** organize the llm specialization by attack vector ([3fe51a7](https://github.com/wellwelwel/lagune/commit/3fe51a7ff6e0df23bf0280724785947963b18972))
+* **specialize:** organize new specializations by attack vector ([36016ed](https://github.com/wellwelwel/lagune/commit/36016edf53ca8046384cb471623d7d2667889db5))
+
+
+### Bug Fixes
+
+* **agent:** read caps set through variables and flag uncapped Python agent SDK calls ([878211f](https://github.com/wellwelwel/lagune/commit/878211fb13b115ef0f4418d91244b6b8cd2d9ff3))
+* **interpreter:** recognize a safe YAML loader passed after a nested call ([1d307a8](https://github.com/wellwelwel/lagune/commit/1d307a8dbbaffc891d1374688559e5c86870d98b))
+* **interpreter:** stop flagging safe YAML loaders and stop calling every child_process import a shell ([5266baf](https://github.com/wellwelwel/lagune/commit/5266bafb305e601da6c381de950541048b2083d7))
+* **jwt:** fail only on unsafe verification and read pins declared away from the call ([0ab9598](https://github.com/wellwelwel/lagune/commit/0ab95982726b6d255b281ba3483d6c6016efe919))
+* **jwt:** resolve Python allowlists held in a name and state the release rule a lead depends on ([59835f0](https://github.com/wellwelwel/lagune/commit/59835f05203c5d1850ccd8079dc9aae3a7e380f6))
+* **jwt:** treat an algorithms allowlist read from the token itself as unsafe ([757bbf7](https://github.com/wellwelwel/lagune/commit/757bbf7628175d2a99be2e72ca12e2250b899502))
+
 ## [0.21.0](https://github.com/wellwelwel/lagune/compare/v0.20.0...v0.21.0) (2026-11-18)
 
 
