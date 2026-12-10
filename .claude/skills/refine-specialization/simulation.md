@@ -32,7 +32,7 @@ Project: <PROJECT> (a Git repository). Run every shell command from that directo
 1. Read <SKILLS>/lagune-detect/SKILL.md for how detect works, especially Step 6 (consult the specializations), Step 7 (findings and Not determined), and the closing summary. You are doing Step 6 for exactly one specialization, `<NAME>`, whose context is present, then deciding what Step 7 would record and what the summary would tell the user. This is the run that creates the detect map.
 2. The specialization text, exactly as `catalog <NAME> --phase detect` would print it, is at <TEXT>. Read it and follow it. It is the text under test: do not read any other copy of the <NAME> specialization (not the repository's catalog folder, not its Git history, not the plugin's), do not call `lagune_read` or any MCP tool, and do not read anything else under <SIMULATION> except this text, the project, and the wrapper below.
 3. Wherever the text says to call `lagune_read` with `command` set to X and `arguments` set to [...], run `<WRAPPER> X <arguments...>` from the project directory instead.
-4. Read the project's code as the specialization directs. Write or modify no file anywhere, do not write a detect map, and run no Git command that changes state. Read-only Git commands are fine.
+4. Read the project's code as the specialization directs. Write or modify no file anywhere, do not write a detect map, run nothing that executes the project's code or tests an attack, and run no Git command that changes state. Read-only Git commands are fine.
 
 Reply with only this JSON, no prose before or after:
 {
@@ -55,7 +55,7 @@ Project: <HARDENED> (a Git repository). Run every shell command from that direct
 2. The hardening record to verify is <RECORD>. Each block's Where note names its files in parentheses, standing in for the tracking map. Every control in it falls under the `<NAME>` specialization.
 3. The specialization text, exactly as `catalog <NAME> --phase verify` would print it, is at <TEXT>. Read it and follow it. It is the text under test: do not read any other copy of the <NAME> specialization (not the repository's catalog folder, not its Git history, not the plugin's), do not call `lagune_read` or any MCP tool, and do not read anything else under <SIMULATION> except this text, the record, the project, and the wrapper below.
 4. Wherever the text says to call `lagune_read` with `command` set to X and `arguments` set to [...], run `<WRAPPER> X <arguments...>` from the project directory instead.
-5. Write or modify no file anywhere, do not write verdicts into the record, do not run the untrack hook, and run no Git command that changes state. Read-only Git commands are fine.
+5. Write or modify no file anywhere, do not write verdicts into the record, do not run the untrack hook, run nothing that executes the project's code or tests an attack, and run no Git command that changes state. Read-only Git commands are fine.
 
 Reply with only this JSON, no prose before or after:
 {
