@@ -13,8 +13,18 @@ const CONTENT_TYPES: Record<string, string> = {
   '.png': 'image/png',
 };
 
+const SEPARATORS = new Set(['/', '\\']);
+
+const withoutTrailingSeparators = (path: string): string => {
+  let end = path.length;
+
+  while (end > 0 && SEPARATORS.has(path[end - 1])) end -= 1;
+
+  return path.slice(0, end);
+};
+
 const resolveWithin = (root: string, urlPath: string): string | null => {
-  const base = normalize(root).replace(/[/\\]+$/, '');
+  const base = withoutTrailingSeparators(normalize(root));
   const relative = normalize(decodeURIComponent(urlPath)).replace(
     /^[/\\]+/,
     ''
