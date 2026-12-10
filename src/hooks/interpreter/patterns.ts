@@ -59,9 +59,12 @@ const SINK_RULES: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       detail: `vm module executes a string as code: ${REVIEW}`,
     },
     {
-      regex:
-        /\bchild_process\b|\bexecSync\s{0,16}\(|\bexec\s{0,16}\(\s{0,16}['"`]/,
-      detail: `child_process exec spawns a shell command: ${REVIEW}`,
+      regex: /\bexecSync\s{0,16}\(|\bexec\s{0,16}\(\s{0,16}['"`]/,
+      detail: `child_process exec runs a shell command: ${REVIEW}`,
+    },
+    {
+      regex: /\bchild_process\b/,
+      detail: `child_process imported: read each exec, spawn, and execFile call for a shell and for a value read as an option: ${REVIEW}`,
     },
     {
       regex:
@@ -97,8 +100,9 @@ const SINK_RULES: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       detail: `pickle.load/loads can run arbitrary objects on load: ${REVIEW}`,
     },
     {
-      regex: /\byaml\.(?:unsafe_load|load)\s{0,16}\(/,
-      detail: `yaml.load without SafeLoader can instantiate arbitrary objects: ${REVIEW}`,
+      regex:
+        /\byaml\.unsafe_load\s{0,16}\(|\byaml\.load\s{0,16}\((?![^)\n]{0,200}\b(?:yaml\s{0,16}\.\s{0,16})?(?:C?SafeLoader|BaseLoader)\b)/,
+      detail: `yaml.load without a safe loader can instantiate arbitrary objects: ${REVIEW}`,
     },
   ],
   php: [

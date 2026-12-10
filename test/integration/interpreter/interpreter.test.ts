@@ -49,6 +49,19 @@ describe('classify reports snippets with no sink for their language as safe', ()
   ]);
 });
 
+describe('classify flags a YAML load only when no safe loader guards it', () => {
+  expectAll('careful', [
+    ['yaml.load(stream)', 'python'],
+    ['yaml.load(stream, Loader=yaml.FullLoader)', 'python'],
+    ['yaml.unsafe_load(stream)', 'python'],
+  ]);
+  expectAll('safe', [
+    ['yaml.load(stream, Loader=yaml.SafeLoader)', 'python'],
+    ['yaml.load(stream, yaml.CSafeLoader)', 'python'],
+    ['yaml.safe_load(stream)', 'python'],
+  ]);
+});
+
 describe('classify still flags real eval and Ruby %x with any delimiter', () => {
   expectAll('careful', [
     ['eval(userInput)', 'javascript'],
@@ -71,6 +84,16 @@ describe('analyze routes every sink to review and leaves findings empty', () => 
 
     strict.ok(result.review.length >= 1);
     strict.strictEqual(result.findings.length, 0);
+  });
+
+  it('leads an imported child_process to its calls without calling them shell commands', () => {
+    const { review } = analyze(
+      'git.js',
+      'import { execFile } from "node:child_process";\nexecFile("git", ["status"]);'
+    );
+
+    strict.strictEqual(review.length, 1);
+    strict(!review[0].includes('runs a shell command'));
   });
 
   it('reports nothing for an unrecognized extension', () => {
