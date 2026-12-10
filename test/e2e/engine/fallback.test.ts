@@ -20,7 +20,26 @@ process.exitCode = ${FROZEN_EXIT};
 const PLANTED_NPX = `#!/usr/bin/env node
 process.stdout.write('planted\\n');
 `;
-const FROZEN_SHIM = '@node "%~dp0\\..\\lagune\\bin.js" %*\r\n';
+/** In a batch file that npx runs by a quoted name, %~dp0 is wrong outside a subroutine */
+const FROZEN_SHIM = [
+  '@ECHO off',
+  'GOTO start',
+  ':find_dp0',
+  'SET dp0=%~dp0',
+  'EXIT /b',
+  ':start',
+  'SETLOCAL',
+  'CALL :find_dp0',
+  '',
+  'IF EXIST "%dp0%\\node.exe" (',
+  '  SET "_prog=%dp0%\\node.exe"',
+  ') ELSE (',
+  '  SET "_prog=node"',
+  ')',
+  '',
+  'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & set PATHEXT=%PATHEXT:;.JS;=;% & "%_prog%"  "%dp0%\\..\\lagune\\bin.js" %*',
+  '',
+].join('\r\n');
 const PLANTED_NPX_SHIM = '@echo planted\r\n';
 const SELF_STUB = `#!/usr/bin/env node
 await import(${JSON.stringify(pathToFileURL(ENGINE).href)});
