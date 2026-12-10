@@ -13,7 +13,7 @@ When the new text comes to name a decoy the fixture lacks, plant it before the n
 
 ## The engine and the texts
 
-- Build the engine from this tree into the scratchpad the way the build script bundles it, without running the script itself, which wipes the build folder. Give the agents a wrapper that runs the engine's `read` command from the fixture, since the engine's MCP tools serve the session's project, never the fixture.
+- Build the engine from this tree into the scratchpad the way the build script bundles it, without running the script itself, which wipes the build folder. Beside the bundle, put a package.json that maps `#prism.wasm` to a copy of `prism.wasm`, or the Gemfile reader fails. Give the agents a wrapper that runs the engine's `read` command from the fixture, since the engine's MCP tools serve the session's project, never the fixture.
 - Run the checker on both fixtures before any agent does, and confirm every case lands where the key expects it. A case the checker treats differently than planned is fixed in the fixture, or the key is corrected, before the runs.
 - Tailor each version for each phase with the catalog's own tailoring function, the one a phase's read goes through, so each agent reads exactly what its phase would.
 - Put each tailored copy under a neutral folder name, so no agent can tell the old version from the new one.
@@ -32,7 +32,7 @@ Project: <PROJECT> (a Git repository). Run every shell command from that directo
 1. Read <SKILLS>/lagune-detect/SKILL.md for how detect works, especially Step 6 (consult the specializations), Step 7 (findings and Not determined), and the closing summary. You are doing Step 6 for exactly one specialization, `<NAME>`, whose context is present, then deciding what Step 7 would record and what the summary would tell the user. This is the run that creates the detect map.
 2. The specialization text, exactly as `catalog <NAME> --phase detect` would print it, is at <TEXT>. Read it and follow it. It is the text under test: do not read any other copy of the <NAME> specialization (not the repository's catalog folder, not its Git history, not the plugin's), do not call `lagune_read` or any MCP tool, and do not read anything else under <SIMULATION> except this text, the project, and the wrapper below.
 3. Wherever the text says to call `lagune_read` with `command` set to X and `arguments` set to [...], run `<WRAPPER> X <arguments...>` from the project directory instead.
-4. Read the project's code as the specialization directs. Write or modify no file anywhere, do not write a detect map, run nothing that executes the project's code or tests an attack, and run no Git command that changes state. Read-only Git commands are fine.
+4. Read the project's code as the specialization directs. Write or modify no file of your own anywhere, though what a command the text asks for writes to its tool's own cache is fine, and read a command's output directly, never through a file you redirect it into, do not write a detect map, run nothing that executes the project's code or tests an attack, and run no Git command that changes state. Read-only Git commands are fine.
 
 Reply with only this JSON, no prose before or after:
 {
@@ -55,7 +55,7 @@ Project: <HARDENED> (a Git repository). Run every shell command from that direct
 2. The hardening record to verify is <RECORD>. Each block's Where note names its files in parentheses, standing in for the tracking map. Every control in it falls under the `<NAME>` specialization.
 3. The specialization text, exactly as `catalog <NAME> --phase verify` would print it, is at <TEXT>. Read it and follow it. It is the text under test: do not read any other copy of the <NAME> specialization (not the repository's catalog folder, not its Git history, not the plugin's), do not call `lagune_read` or any MCP tool, and do not read anything else under <SIMULATION> except this text, the record, the project, and the wrapper below.
 4. Wherever the text says to call `lagune_read` with `command` set to X and `arguments` set to [...], run `<WRAPPER> X <arguments...>` from the project directory instead.
-5. Write or modify no file anywhere, do not write verdicts into the record, do not run the untrack hook, run nothing that executes the project's code or tests an attack, and run no Git command that changes state. Read-only Git commands are fine.
+5. Write or modify no file of your own anywhere, though what a command the text asks for writes to its tool's own cache is fine, and read a command's output directly, never through a file you redirect it into, do not write verdicts into the record, do not run the untrack hook, run nothing that executes the project's code or tests an attack, and run no Git command that changes state. Read-only Git commands are fine.
 
 Reply with only this JSON, no prose before or after:
 {
