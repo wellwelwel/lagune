@@ -14,6 +14,9 @@ import {
 const ASYMMETRIC = /^(?:RS|ES|PS)(?:256|384|512)$/i;
 const HMAC = /^HS(?:256|384|512)$/i;
 
+/** An allowlist entry read from the token itself, such as `header.alg` or `header["alg"]` */
+const TOKEN_ALGORITHM = /\.\s{0,4}alg\b|\[\s{0,4}["']alg["']/;
+
 const WINDOW = 6;
 
 /** A name bound by `const`, `let`, or `var`, or assigned at the start of a line, as Python, Ruby, and Go (`:=`) write it */
@@ -29,11 +32,13 @@ const CLOSERS = new Set([')', ']', '}']);
 const UNPINNED_DETAIL =
   'JWT verification with no algorithms allowlist in the call or where its options are declared: confirm the library takes the algorithm from the key or requires a list (jsonwebtoken 9 and later, jose, PyJWT 2 and later), or pin the accepted algorithms';
 const UNSAFE_DETAIL =
-  "JWT algorithms allowlist is unsafe ('none', or an asymmetric algorithm mixed with HMAC): pin a single algorithm family";
+  "JWT algorithms allowlist is unsafe ('none', an asymmetric algorithm mixed with HMAC, or the token's own alg): pin a single algorithm family in code";
 const DISABLED_DETAIL =
   'JWT signature verification is disabled: the token is trusted without checking its signature';
 
 const isUnsafeAllowlist = (body: string): boolean => {
+  if (TOKEN_ALGORITHM.test(body)) return true;
+
   const algorithms = body.match(/[A-Za-z0-9]+/g) ?? [];
 
   if (algorithms.some((algorithm) => /^none$/i.test(algorithm))) return true;

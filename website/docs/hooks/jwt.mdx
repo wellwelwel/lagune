@@ -34,13 +34,13 @@ npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, algorithms=["HS256
   </TabItem>
 </Tabs>
 
-Every line under **Unsafe JWT verification found** is a verify call that accepts an unsafe allowlist (`none`, or an asymmetric algorithm mixed with HMAC) or disables signature checking outright. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: current releases of jsonwebtoken, jose, and PyJWT take the algorithm from the key or require a list, and only older ones trust the token's own `alg`, so confirm the version the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
+Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: current releases of jsonwebtoken, jose, and PyJWT take the algorithm from the key or require a list, and only older ones trust the token's own `alg`, so confirm the version the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
 
 ## How to read the verdict
 
 | Verdict    | Meaning                                                                                                                                         |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unsafe`   | A verify call with an unsafe allowlist, or with verification disabled.                                                                          |
+| `unsafe`   | A verify call with an unsafe allowlist, including one read from the token's own header, or with verification disabled.                          |
 | `unpinned` | A verify call with no allowlist in the call or where the snippet declares its options, where the library may need one. A lead, never a failure. |
 | `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                                                       |
 | `invalid`  | The snippet contains no recognizable verify call to judge.                                                                                      |

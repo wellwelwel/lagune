@@ -17,7 +17,9 @@ describe('classify proves an unsafe allowlist or disabled verification across la
   expectAll('unsafe', [
     ['jwt.verify(t, k, { algorithms: ["none"] })', 'javascript'],
     ['jwt.verify(t, k, { algorithms: ["RS256", "HS256"] })', 'javascript'],
+    ['jwt.verify(t, k, { algorithms: [decoded.header.alg] })', 'javascript'],
     ['jwt.decode(token, key, algorithms=["none"])', 'python'],
+    ['jwt.decode(token, key, algorithms=[header["alg"]])', 'python'],
     ['jwt.decode(token, key, options={"verify_signature": False})', 'python'],
     ['token, _, err := jwt.ParseUnverified(tokenString, claims)', 'go'],
     ['Jwts.parser().unsecured().build().parseClaimsJwt(jwt)', 'java'],
