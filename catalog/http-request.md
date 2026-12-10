@@ -10,64 +10,76 @@
 
 ## What to look for
 
-The single mistake here is **trusting what the request claims about itself**. A session cookie, an `Origin`, a `Referer`, an `X-Forwarded-For`: every one is set by the caller, who may be a forged form on an attacker's page or a raw client like `curl` sending any header it likes. The browser's same-origin policy and CORS preflight constrain **honest** clients only, they are not a check the server performs. So the server must derive provenance from something the caller cannot forge: a token it issued, an `Origin` it compares server-side, the real socket peer address. The first three risks below are the same error on three different fields, so getting one right while trusting another still leaves the feature open. The last is its mirror on the way out: what the **response** volunteers about the server itself.
+This terrain is **what a request claims about itself, and what a response announces about the server**: a state change or a login that a cross-site page makes the browser send, the `Origin` a cross-origin read presents, the preflight and `Origin` a raw client skips or forges, the client address a forwarding header asserts, the host an absolute URL is built from, and the software version a response header names. Other response hardening, such as CSP, framing (`X-Frame-Options`, `frame-ancestors`), `nosniff`, COOP, COEP, CORP, `Referrer-Policy`, and `Permissions-Policy`, is `browser`, HSTS is `transport`, a WebSocket handshake's `Origin` is `api-endpoint`, an OAuth callback's `state` is `federation`, and an open redirect to a target the request supplies, such as a `next` field, is `network`.
 
-### CSRF (Cross-Site Request Forgery)
+### Deterministic pre-pass
 
-A state-changing endpoint authorizes a request **using only the ambient session cookie**, which the browser attaches to any request to your origin, including one fired by a form, image, or `fetch` on an attacker's page. Nothing in such a request proves the user **intended** it, so the server cannot tell a forged "transfer funds" or "add admin" from a real one. `GET` endpoints that change state are the worst case (a bare `<img src>` triggers them), but `POST`, `PUT`, `PATCH`, and `DELETE` are all reachable from a cross-site form or script. **Login CSRF** is the inverse: the attacker forces the victim to log into the _attacker's_ account, so the victim's later activity (saved cards, history) lands where the attacker can read it.
+Run the cors hook first: call `lagune_read` with `command` set to `cors` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. **Bypassable origin-allowlist patterns (review):** lists each origin regex an attacker host slips past, with its reasons. Each entry is a lead to read, and one whose only reason is `host open at the end` is false where a call such as **Java**'s `matches` or **Python**'s `fullmatch` matches the whole value. The scan never changes the exit code. To score each origin a configuration allows, set `arguments` to `["--origin", "<ORIGIN>", "--origin", "<ORIGIN>"]`. It prints one verdict per origin: `wildcard` for `*` or any glob, `null`, or `safe`, which means only that the value is neither. It exits non-zero on `wildcard` or `null`, which matter on a response that sends credentials or that only the network position guards.
 
-Does not close it: a secret in another cookie (every cookie auto-sends, so it forges too), accepting only `POST` (a cross-site form sends `POST`), multi-step flows (each step is forgeable), HTTPS alone, or a `Referer` check alone (stripped or spoofed too often to rely on). CORS is not a CSRF defense either: it governs whether the attacker can _read the response_, never whether the forged request _fires_. And no CSRF token survives XSS, which reads the token and forges with it, so XSS prevention is a prerequisite, not a substitute.
+### Cross-site request forgery
 
-Safer shapes, applied where they fit. Use a token defense as the primary control and layer the rest:
+A state-changing endpoint authorized by the session cookie alone fires for a form, an image, or a `fetch` on an attacker's page, whether it takes a `POST`, `PUT`, `PATCH`, or `DELETE`, or changes state on a `GET` (a bare `<img src>`). A login form with no token lets the attacker sign the victim into the attacker's account (login CSRF). XSS defeats every token, so preventing it is a prerequisite.
 
-- **Synchronizer token (stateful apps):** the server embeds its session-bound token in the form or hands it to the SPA, and rejects any state-changing request whose token is absent or mismatched. Per-session is the usual balance, per-request is stronger but breaks back/reload.
-- **Signed double-submit cookie (stateless / JWT apps):** the token is an HMAC over a per-login session value keyed by a server secret, sent in a readable cookie and resubmitted in a header or field, validated by recomputing the HMAC. Prefer this over the **naive** double-submit (random value matched against itself), which a subdomain or cookie-injection foothold can defeat by planting a matching cookie.
-- **Never put the token in the URL or a `GET`**, where it leaks via history, logs, and `Referer`. Custom request headers are safer than hidden fields, since a cross-origin caller cannot set them without a preflight the attacker cannot satisfy.
-- **`SameSite` cookie attribute as depth, not the whole defense.** `SameSite=Lax` (the modern default) blocks the cookie on cross-site `POST`/`PUT`/`PATCH`/`DELETE` but still sends it on top-level `GET`, so it fails the moment any `GET` changes state. `Strict` is stronger but breaks inbound cross-site links. Both are scoped to the registrable domain, so a sibling subdomain you do not control is "same-site". Combine with `__Host-` cookie prefixes and a token, never lean on `SameSite` alone.
-- **Verify the request's origin server-side**: compare the `Origin` (falling back to `Referer`) against the real target origin, rejecting a cross-origin state change, the same server-side equality check the CORS block requires.
-- **Re-authenticate or require a one-time token for the highest-value actions** (password change, payout, privilege grant), layered on the above. Do not rely on a CAPTCHA for this.
+Safer shapes, where they fit:
 
-### CORS misconfiguration and preflight bypass
+- **Synchronizer token:** a token bound to the session, sent in a form field or a custom header, never in the URL or a `GET`, and a state-changing request rejected when it is absent or different. A login form binds it to a pre-login session.
+- **Signed double-submit cookie,** for a stateless app: an HMAC, keyed by a server secret, over a per-login session value, sent in a readable cookie, resubmitted in a header or field, and checked by recomputing the HMAC over the current session's value.
+- **No state change on `GET`, `HEAD`, or `OPTIONS`.**
+- **Origin check as a layer:** accept only the target origin by equality, falling back to `Referer`, so a `null` origin or a request carrying neither header counts as cross-origin.
+- **Other layers:** an explicit `SameSite` attribute and the `__Host-` prefix on the cookie, and re-authentication or a one-time code before a password change, a payout, or a privilege grant.
 
-CORS relaxes the same-origin policy so a browser will _let one origin read another's response_. Two server-side mistakes turn it from a guardrail into a hole.
+Does not close it:
 
-The first is **reflecting or over-allowing the `Origin`**. The `Origin` request header is attacker-controlled, so a server that **echoes** the incoming `Origin` back into `Access-Control-Allow-Origin`, especially with `Access-Control-Allow-Credentials: true`, has told the browser "every site may read this user's authenticated data". A wildcard `Access-Control-Allow-Origin: *` on a credentialed endpoint, or an allowlist matched by a loose substring/regex (so `your-site.com.attacker.com` or `attacker-your-site.com` passes), is the same failure. Never authorize a request _because of_ its `Origin` value.
+- A secret in another cookie, accepting only `POST`, a multi-step flow, HTTPS, CORS, a CAPTCHA, or a `Referer` check alone.
+- `SameSite` alone: `Lax` still sends the cookie on a top-level `GET`, a default `Lax` also on a top-level `POST` within two minutes of the cookie being set, and a sibling subdomain is same-site.
+- A naive double-submit (a random cookie matched against itself), or a signed one the server never recomputes over the current session's value, which a cookie planted from a subdomain or by injection defeats.
+- A token checked only when present, or one valid for any session.
+- An endpoint that expects JSON while its parser also takes `text/plain` or a form body.
+- A method override (`_method`, `X-HTTP-Method-Override`) honored on a `GET`, which turns a link into a `DELETE` or a `POST` past a token check that exempts safe methods and past `SameSite=Lax`.
 
-The wildcard and `null` cases are decidable value by value, so score each origin your config allows with the cors hook: call `lagune_read` with `command` set to `cors` and an `--origin` before each origin in `arguments`, one verdict per line.
+### Reflected or loosely matched CORS origin
 
-| `arguments`                               | Verdict    |
-| ----------------------------------------- | ---------- |
-| `["--origin", "*"]`                       | `wildcard` |
-| `["--origin", "null"]`                    | `null`     |
-| `["--origin", "https://app.example.com"]` | `safe`     |
+The origin in `Access-Control-Allow-Origin` reads a response that sends credentials (`Access-Control-Allow-Credentials: true`), or one only the network position guards, such as an internal API or an admin page on a private address. That origin is the attacker's when the server echoes the request's `Origin`, or when its allowlist admits `*` or a subdomain glob, `null`, a substring or `startsWith` match (`your-site.com.attacker.com`), an `endsWith` match (`attacker-your-site.com`), or a regex with `.+` before the host, no `$` after it, or an unescaped dot in it (`app-your-site.com`). The checker never sees an echo or a string match. An allowed subdomain someone else can serve, through a takeover or user content, hands them the trust.
 
-The `--origin` score exits non-zero on any `wildcard` or `null`. A `safe` verdict means only that the literal is not `*`/`null`, never that CORS is correctly configured.
+Safer shape: an exact allowlist compared by full equality, with `Access-Control-Allow-Credentials: true` sent only for its origins and no stale or wildcard-subdomain entry.
 
-For the other shape it can catch, a bypassable-regex allowlist, the hook also scans source: a host validator whose `.+`/`.*` sits before the trusted suffix (`^https?://.+\.trusted\.com`), which an attacker host like `your-site.com.attacker.com` slips through.
+Does not close it: a suffix match on `.your-site.com`, or a regex anchored at both ends that keeps `.+` before the suffix.
 
-Call `lagune_read` with `command` set to `cors` to scan the whole project, or add `arguments` set to `["--dir", "src"]` for a directory or `["--file", "api.js"]` for a single file.
+### Authorization resting on the preflight or the `Origin`
 
-It lists each match under `Origin-allowlist patterns with a greedy wildcard (bypassable, review):` as a review lead, not a closed finding, so a scan never changes the exit code: read each and confirm the allowlist compares by full equality. Reflection of the request's `Origin`, and a permissive `endsWith`/substring allowlist, stay source patterns the hook cannot score: recognize them in the code and treat them as this block describes.
+Only a browser sends the preflight (`OPTIONS` with `Access-Control-Request-Method` and `-Headers`) and an honest `Origin`, while a raw client such as `curl` or an intercepting proxy skips the first and forges the second. An endpoint that authorizes in its preflight handler, trusts a request because it would need a preflight or followed one, or grants access because of its `Origin` serves that client unchecked.
 
-Safer shape: allowlist exact, trusted origins and compare by full equality, never reflect the request's `Origin` and never use `*` with credentials. Send `Access-Control-Allow-Credentials: true` only for those specific origins, drop a stale or wildcard subdomain rule, and remember that owning a subdomain in the allowlist (takeover, user content) is enough to inherit the trust.
+Safer shape: authorize the actual request by its session, its CSRF token, and the methods and headers it permits, whether a preflight came first or not.
 
-The second mistake is **trusting that the preflight ran**. The CORS preflight (`OPTIONS` with `Access-Control-Request-Method`/`-Headers`) is enforced **by the browser**, not by your server. A raw client (`curl`, a script, an intercepting proxy) skips it entirely and sends the "complex" request directly. So treating a request as safe because it _would_ require a preflight, or because one was seen earlier, lets a non-browser caller act unchecked.
+### Client address from a forwarding header
 
-Safer shape: enforce the real authorization on the actual request, never on the preflight. Every state-changing endpoint validates the session, the CSRF token, and (where used) that the final request's method and headers match what is permitted, regardless of whether an `OPTIONS` preflight preceded it. Keep `GET`/`HEAD`/`OPTIONS` free of side effects, so a "simple" request can never change state.
+The code takes the client's address from `X-Forwarded-For`, `X-Real-IP`, `True-Client-IP`, `CF-Connecting-IP`, `Client-IP`, `Forwarded`, or a variant, and keys a security decision on it: an allowlist for internal or loopback callers (`X-Forwarded-For: 127.0.0.1`), a rate limit or lockout the caller resets by rotating the value, a geo or fraud gate, or an audit log, where a value rendered unescaped in an admin view is stored XSS.
 
-### Spoofed client-IP and forwarding headers
+Safer shape: set the framework's trusted-proxy setting to the known proxy hops and take the entry the outermost of them appended, or the socket peer when no proxy is in front. Pair an IP gate with the authenticated identity, and escape the value before logging or rendering it.
 
-The application reads a forwarding header (`X-Forwarded-For`, `X-Real-IP`, `True-Client-IP`, `CF-Connecting-IP`, `Client-IP`, `Forwarded`, and the family of variants), treats its value as the **client's real IP**, and uses that IP for a security decision: an allowlist granting admin access to "internal" or loopback addresses, a rate limit or lockout keyed on IP, a geo or fraud gate, or an audit log. Every one of these headers is text the caller sets, so a request with `X-Forwarded-For: 127.0.0.1` (or any address) walks through an IP allowlist, resets a per-IP throttle by rotating the value, or poisons the audit trail (logged unescaped into an admin view, it is also a stored-XSS path). The true peer is the socket address, which the caller cannot fake over a completed TCP/TLS connection.
+Does not close it: a trusted-proxy setting that trusts every hop, such as **Express**'s `trust proxy` set to `true`, the leftmost `X-Forwarded-For` entry, or a header the proxy in front passes through instead of setting.
 
-Safer shape: trust a forwarding header only when your **own** reverse proxy or load balancer is the one that set it, and only the segment it added. Configure the framework's trusted-proxy setting to the known proxy hops, take the client IP as the entry the trusted boundary appended, and read the raw socket peer when there is no trusted proxy in front. Beyond that, do not make client IP the _only_ gate: pair rate limits and access checks with the authenticated identity and other signals, validate and escape any header value before logging or rendering it, and never grant privilege on an IP a request can assert for itself.
+### Absolute URL built from the request's host
 
-### Response headers that disclose the server (fingerprinting)
+The code builds an absolute URL from `Host`, `X-Forwarded-Host`, `X-Forwarded-Server`, or `Forwarded: host=`: a password-reset, confirmation, or invite link, or a redirect or page a shared cache stores without keying on that header. A redirect to the host the browser itself sent, such as **nginx**'s `return 301 https://$host$request_uri` with no shared cache in front, is not a finding.
 
-The mistake here runs the other way: the **response** announces what the server is. Frameworks and web servers ship default headers naming the software and its version, `Server: Apache/2.4.41`, `X-Powered-By: PHP/7.2.4`, `X-AspNet-Version`, `X-AspNetMvc-Version`, and similar banners. None is a control, each is a free hint that hands an attacker the exact stack and version to look up known CVEs against, narrowing a generic scan into a targeted one. It is low-severity and no substitute for patching, but it is gratuitous exposure on any server that is not a public, self-documenting API. The broader response-header hardening (CSP, `X-Frame-Options`/`frame-ancestors`, `nosniff`, COOP/COEP/CORP, `Referrer-Policy`, `Permissions-Policy`) is browser-facing defense and lives in the `browser` specialization, HSTS lives in `transport`, and the CORS `Access-Control-Allow-Origin` response header is the CORS block above. This block is only the version-disclosure residue those do not cover.
+Safer shape: build absolute URLs from a configured canonical base URL. Where the host must come from the request, check the value used against an exact allowlist, and read a forwarding host header only from the trusted proxy hops.
 
-Safer shape: strip or blank the identifying headers (`Server`, `X-Powered-By`, `X-AspNet-Version`, `X-AspNetMvc-Version`) at the app or proxy layer, removing the version banner rather than merely shortening it, and keep the software patched regardless, since hiding the version only delays a targeted attacker.
+Does not close it:
+
+- A host allowlist that admits any host, such as `ALLOWED_HOSTS = ['*']` or an empty **Rails** `config.hosts`, its production default.
+- A flag that reads `X-Forwarded-Host` while no proxy in front sets it, such as **Express**'s `trust proxy` feeding `req.hostname`, or **Django**'s `USE_X_FORWARDED_HOST` beside an allowlist that admits any host.
+- A `Host` check while the link builder reads a forwarding header.
+
+### Version banner in a response header
+
+A response names the server's software and version: `Server: Apache/2.4.41`, `X-Powered-By: PHP/7.2.4`, `X-AspNet-Version`, `X-AspNetMvc-Version`, and similar banners. A public, self-documenting API that publishes its version on purpose is not a finding.
+
+Safer shape: strip or blank each banner at the app or proxy layer, or drop its version.
+
+Does not close it: a banner shortened but still carrying a version, such as `Apache/2.4`.
 
 ## How to act on the result
 
-- **In detect (detection):** each place the server trusts what a request claims about itself (a CSRF-unprotected state change, a reflected or over-permissive CORS origin, an authorization resting on the preflight, a security decision keyed on a forwarding header) or volunteers its own version through a response header, as the risk blocks describe, is a finding. Record what it is (the value being trusted, or the banner being volunteered), why it matters, and the evidence (the route, the header, the CORS config). It flows through detect's normal steps and is tracked like any other finding.
-- **In verify (proof):** the control holds only when the request's provenance is established from something the caller cannot forge, by the Safer shapes of its block. The first three risks are one error on three different fields, so closing one proves nothing about the others: check the token, the origin, and the client IP separately. If any state change, cross-origin read, or IP-gated control can still be driven by a value the request supplies, or the server still volunteers its version, the risk is not closed: record it and point back to harden.
+- **In detect (detection):** each place the server trusts what a request claims about itself, or names its version, is a finding. A scan lead becomes one once you confirm its regex decides which origin the server trusts. When the code reads a client address or a host behind a proxy, record once under Not determined a side quest asking which proxies front the application in production, whether each sets the forwarding headers or passes the caller's values through, and whether the application is reachable only through them, named by what they guard, never by a finding's name.
+- **In verify (proof):** the control holds once the code carries its block's safer shape and none of its decoys. The token, the origin, the client address, and the host are separate fields, so closing one proves nothing about the others. Score every origin the control still allows and scan its allowlist: `wildcard`, `null`, or a lead that is not false keeps it open. The deployed proxy chain never keeps a finding open, not even as inconclusive: point the summary at detect's side quest for it.
