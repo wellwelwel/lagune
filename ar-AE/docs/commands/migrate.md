@@ -5,7 +5,7 @@
 Canonical: https://lagune.ai/ar-AE/docs/commands/migrate
 اللغة: ar-AE
 الأصل: https://lagune.ai/docs/commands/migrate
-آخر تحديث: 2026-11-09
+آخر تحديث: 2026-11-25
 
 🔀 انقل مشروع **Lagune** القائم على manifest إلى **Lagune** القائم على المهارات، مع الحفاظ على كل ما كتبته.
 
@@ -31,13 +31,13 @@ Canonical: https://lagune.ai/ar-AE/docs/commands/migrate
 
 ## ما الذي يتغيّر
 
-| قبل                                                                    | بعد                                                                          |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `.lagune/templates/` و `.lagune/hooks/` و `.lagune/specializations.md` | أُزيلت: تحمل كل مهارة قالبها، ويشغّل المحرك الـ hooks                        |
-| نسخ التخصصات المدمجة في `.lagune/skills/`                              | أُزيلت: يقدّم المحرك التخصصات المدمجة                                        |
+| قبل                                                                    | بعد                                                                         |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `.lagune/templates/` و `.lagune/hooks/` و `.lagune/specializations.md` | أُزيلت: تحمل كل مهارة قالبها، ويشغّل المحرك الـ hooks                         |
+| نسخ التخصصات المدمجة في `.lagune/skills/`                              | أُزيلت: يقدّم المحرك التخصصات المدمجة                                         |
 | تخصصاتك الخاصة في `.lagune/skills/`                                    | نُقلت إلى `.lagune/catalog/`                                                 |
 | `.lagune/skills.json`، فهرس تخصصاتك الخاصة                             | دُمج في `.lagune/configs.json`                                               |
-| فئات الـ manifest                                                      | سُجّلت في `.lagune/configs.json`                                             |
+| فئات الـ manifest                                                      | سُجّلت في `.lagune/configs.json`                                              |
 | أوامر الوكيل القديمة، مثل `/lagune.detect`                             | أُزيلت: [تثبيت **Lagune**](https://lagune.ai/ar-AE/docs) يجلب الأوامر الجديدة، مثل `/lagune-detect` |
 | كتلة **Lagune** في `.gitignore`                                        | أُزيلت، مع الملف إن لم يكن يحتوي على شيء آخر                                 |
 | `.lagune/proofs/`، الذي كانت تتجاهله تلك الكتلة                        | يُبقيه ملف `.gitignore` الخاص به خارج كل commit                              |

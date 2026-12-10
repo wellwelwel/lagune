@@ -5,7 +5,7 @@
 कैनोनिकल: https://lagune.ai/hi-IN/docs/examples/scheduled-audits
 भाषा: hi-IN
 मूल: https://lagune.ai/docs/examples/scheduled-audits
-आख़िरी अपडेट: 2026-11-09
+आख़िरी अपडेट: 2026-11-25
 
 **Lagune** को शेड्यूल करें, ताकि वह अपने आप आपके प्रोजेक्ट का ऑडिट करे और या तो जो मिले उसकी रिपोर्ट दे, या पूरा Blue Team फ़्लो चलाए।
 
@@ -34,7 +34,7 @@
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults
@@ -51,10 +51,10 @@
   फिर अपने बदलावों के साथ एक पुल रिक्वेस्ट खोलो।
   ```
 
-  | प्रोवाइडर                                            | `<type>`    | `<url>`                                           |
-  | ---------------------------------------------------- | ----------- | ------------------------------------------------- |
-  | **OpenAI**                                           | `openai`    | `https://api.openai.com/v1`                       |
-  | **Anthropic**                                        | `anthropic` | `https://api.anthropic.com`                       |
+  | प्रोवाइडर                                         | `<type>`    | `<url>`                                        |
+  | ------------------------------------------------ | ----------- | ---------------------------------------------- |
+  | **OpenAI**                                       | `openai`    | `https://api.openai.com/v1`                    |
+  | **Anthropic**                                    | `anthropic` | `https://api.anthropic.com`                    |
   | कोई भी **OpenAI**-कम्पैटिबल API, जैसे **OpenRouter** | `openai`    | उसका बेस URL, जैसे `https://openrouter.ai/api/v1` |
 
 - `gh aw compile` चलाएँ, और वर्कफ़्लो को उससे बनी `.lock.yml` फ़ाइल के साथ कमिट करें।

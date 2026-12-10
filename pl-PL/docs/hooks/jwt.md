@@ -1,5 +1,7 @@
 # Hook jwt: Wykrywanie weryfikacji JWT bez przypiętego algorytmu
 
+> Ta strona jest nieaktualna w porównaniu z wersją angielską. [Przeczytaj wersję oryginalną](https://lagune.ai/docs/hooks/jwt).
+
 > Przeszukuj bazę kodu pod kątem weryfikacji JWT bez przypiętego algorytmu albo oceniaj pojedyncze wywołanie z wiersza poleceń.
 
 Adres kanoniczny: https://lagune.ai/pl-PL/docs/hooks/jwt

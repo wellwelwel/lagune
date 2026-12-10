@@ -5,7 +5,7 @@
 कैनोनिकल: https://lagune.ai/hi-IN/docs/install/grok-build
 भाषा: hi-IN
 मूल: https://lagune.ai/docs/install/grok-build
-आख़िरी अपडेट: 2026-11-06
+आख़िरी अपडेट: 2026-11-25
 
 अपने टर्मिनल से प्लगइन इंस्टॉल करें:
 

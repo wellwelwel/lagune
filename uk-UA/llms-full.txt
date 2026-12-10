@@ -43,7 +43,7 @@ Lagune є робочим процесом Security-Driven Hardening (SDH) з в�
 **Інформація**
 
 - Під капотом **Lagune** працює на **Node.js**, але ви використовуєте будь-яку мову, яку хочете.
-- Щоб працювати повністю офлайн, встановіть **Lagune** у свій проєкт командою `npm i -D lagune@0.21.0`.
+- Щоб працювати повністю офлайн, встановіть **Lagune** у свій проєкт командою `npm i -D lagune@0.22.0`.
 
 ## Категорії
 
@@ -395,7 +395,7 @@ codex plugin marketplace upgrade lagune
 Пісочниця **Codex** не має доступу до мережі. Встановіть рушій у свій проєкт із власного термінала, один раз і після кожного оновлення:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Часті запитання
@@ -414,7 +414,7 @@ npm i -D lagune@0.21.0
 
 ### Чи працює Lagune у пісочниці Codex?
 
-Так, щойно ви встановите рушій у свій проєкт командою npm i -D lagune@0.21.0 із власного термінала, один раз і після кожного оновлення.
+Так, щойно ви встановите рушій у свій проєкт командою npm i -D lagune@0.22.0 із власного термінала, один раз і після кожного оновлення.
 
 ---
 
@@ -915,7 +915,7 @@ muse plugins install lagune@lagune
 Пісочниця **Muse Code** не може завантажити рушій. Встановіть його у свій проєкт із власного термінала, один раз і після кожного оновлення:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Часті запитання
@@ -934,7 +934,7 @@ npm i -D lagune@0.21.0
 
 ### Чи працює Lagune у пісочниці Muse Code?
 
-Так, щойно ви встановите рушій у свій проєкт командою npm i -D lagune@0.21.0 із власного термінала, один раз і після кожного оновлення.
+Так, щойно ви встановите рушій у свій проєкт командою npm i -D lagune@0.22.0 із власного термінала, один раз і після кожного оновлення.
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 Щоб оновити **Lagune**, встановіть новий реліз поверх старого, додавши `-g`, якщо ви встановлювали його для всіх своїх проєктів:
 
 ```bash
-opencode plugin lagune@0.21.0 --force
+opencode plugin lagune@0.22.0 --force
 ```
 
 ## Команди
@@ -1016,7 +1016,7 @@ opencode plugin lagune@0.21.0 --force
 
 ### Як оновити Lagune в OpenCode?
 
-В OpenCode 2.x виконайте opencode plugin update lagune, а потім opencode reload. В OpenCode 1.x виконайте opencode plugin lagune@0.21.0 --force.
+В OpenCode 2.x виконайте opencode plugin update lagune, а потім opencode reload. В OpenCode 1.x виконайте opencode plugin lagune@0.22.0 --force.
 
 ### Як запускати команди Lagune в OpenCode?
 
@@ -1232,7 +1232,7 @@ gh skill update --all
 У пісочниці без доступу до мережі команди не можуть завантажити рушій. Встановіть його у свій проєкт із власного термінала, один раз і після кожного оновлення:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Часті запитання
@@ -2362,6 +2362,8 @@ Skipped 25 paths that Git ignores and 3 paths that .lagune/configs.json ignores.
 
 # Хук agent: виявлення необмежених циклів агентів
 
+> Ця сторінка застаріла порівняно з англійською версією. [Читати оригінальну версію](https://lagune.ai/docs/hooks/agent).
+
 > Перевірте кодову базу на виклики агентів і LLM без обмеження кроків чи часу або оцініть окремий виклик просто з командного рядка.
 
 Канонічна URL-адреса: https://lagune.ai/uk-UA/docs/hooks/agent
@@ -2853,6 +2855,8 @@ Terraform і HCL (.tf, .tf.json, .hcl), Dockerfile, а також YAML робо�
 
 # Хук interpreter: позначення sinks динамічного виконання коду
 
+> Ця сторінка застаріла порівняно з англійською версією. [Читати оригінальну версію](https://lagune.ai/docs/hooks/interpreter).
+
 > Перевірте кодову базу на sinks динамічного виконання коду різними мовами або оцініть окремий фрагмент просто з командного рядка.
 
 Канонічна URL-адреса: https://lagune.ai/uk-UA/docs/hooks/interpreter
@@ -2960,6 +2964,8 @@ npx lagune write add --ignore test/fixtures --checker interpreter
 ---
 
 # Хук jwt: виявлення перевірки JWT без закріпленого алгоритму
+
+> Ця сторінка застаріла порівняно з англійською версією. [Читати оригінальну версію](https://lagune.ai/docs/hooks/jwt).
 
 > Перевірте кодову базу на перевірку JWT без закріпленого алгоритму або оцініть окремий виклик просто з командного рядка.
 
@@ -3800,7 +3806,7 @@ npx lagune write add --categories owasp ai javascript
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults

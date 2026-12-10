@@ -1,5 +1,7 @@
 # Hook interpreter : signaler les sinks d'exécution dynamique de code
 
+> Cette page n'est plus à jour par rapport à sa version anglaise. [Lire la version originale](https://lagune.ai/docs/hooks/interpreter).
+
 > Analysez une base de code à la recherche de sinks d'exécution dynamique de code dans plusieurs langages, ou évaluez un seul extrait, en ligne de commande.
 
 Canonique: https://lagune.ai/fr-FR/docs/hooks/interpreter

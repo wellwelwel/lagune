@@ -5,7 +5,7 @@
 कैनोनिकल: https://lagune.ai/hi-IN/docs/install/github-copilot-cli
 भाषा: hi-IN
 मूल: https://lagune.ai/docs/install/github-copilot-cli
-आख़िरी अपडेट: 2026-11-06
+आख़िरी अपडेट: 2026-11-25
 
 अपने टर्मिनल से प्लगइन इंस्टॉल करें:
 

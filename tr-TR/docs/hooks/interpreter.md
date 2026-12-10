@@ -1,5 +1,7 @@
 # interpreter hook'u: dinamik kod çalıştırma sink'lerini işaretleyin
 
+> Bu sayfa İngilizce sürümünün gerisinde kaldı. [Orijinal sürümü okuyun](https://lagune.ai/docs/hooks/interpreter).
+
 > Kod tabanını farklı dillerdeki dinamik kod çalıştırma sink'lerine karşı tarayın ya da tek bir kod parçasını doğrudan komut satırından puanlayın.
 
 Kanonik URL: https://lagune.ai/tr-TR/docs/hooks/interpreter

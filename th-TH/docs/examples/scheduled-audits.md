@@ -5,7 +5,7 @@
 Canonical: https://lagune.ai/th-TH/docs/examples/scheduled-audits
 ภาษา: th-TH
 ต้นฉบับ: https://lagune.ai/docs/examples/scheduled-audits
-อัปเดตล่าสุด: 2026-11-09
+อัปเดตล่าสุด: 2026-11-25
 
 ตั้งเวลาให้ **Lagune** ตรวจสอบโปรเจกต์ของคุณได้เอง โดยจะให้รายงานสิ่งที่พบ หรือรันขั้นตอนแบบ Blue Team ทั้งหมดก็ได้
 
@@ -34,7 +34,7 @@ Canonical: https://lagune.ai/th-TH/docs/examples/scheduled-audits
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults
@@ -51,10 +51,10 @@ Canonical: https://lagune.ai/th-TH/docs/examples/scheduled-audits
   จากนั้นเปิด pull request พร้อมการเปลี่ยนแปลงของคุณ
   ```
 
-  | ผู้ให้บริการ                                               | `<type>`    | `<url>`                                                   |
-  | ---------------------------------------------------------- | ----------- | --------------------------------------------------------- |
-  | **OpenAI**                                                 | `openai`    | `https://api.openai.com/v1`                               |
-  | **Anthropic**                                              | `anthropic` | `https://api.anthropic.com`                               |
+  | ผู้ให้บริการ                                          | `<type>`    | `<url>`                                                |
+  | ------------------------------------------------- | ----------- | ------------------------------------------------------ |
+  | **OpenAI**                                        | `openai`    | `https://api.openai.com/v1`                            |
+  | **Anthropic**                                     | `anthropic` | `https://api.anthropic.com`                            |
   | API ใดก็ได้ที่เข้ากันได้กับ **OpenAI** เช่น **OpenRouter** | `openai`    | base URL ของ API นั้น เช่น `https://openrouter.ai/api/v1` |
 
 - รัน `gh aw compile` แล้ว commit เวิร์กโฟลว์พร้อมไฟล์ `.lock.yml` ที่คำสั่งนี้สร้างขึ้น

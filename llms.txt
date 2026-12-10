@@ -45,7 +45,7 @@ Every link under Docs points to the plain-Markdown version of that page. Remove 
 - [dependency hook: Detect loosely resolved dependencies](https://lagune.ai/docs/hooks/dependency.md): Sweep a project's manifests, lockfiles, and index settings for dependencies fetched in the clear, without a hash, without a lockfile, or from merged package indexes, from the command line.
 - [infra hook: Detect IaC misconfiguration](https://lagune.ai/docs/hooks/infra.md): Sweep Terraform, Dockerfiles, and GitHub Actions for misconfiguration, or score a single snippet, from the command line.
 - [interpreter hook: Flag dynamic-code-execution sinks](https://lagune.ai/docs/hooks/interpreter.md): Sweep a codebase for dynamic-code-execution sinks across languages, or score a single snippet, from the command line.
-- [jwt hook: Detect unpinned JWT verification](https://lagune.ai/docs/hooks/jwt.md): Sweep a codebase for JWT verification without an algorithm pin, or score a single call, from the command line.
+- [jwt hook: Detect unsafe and unpinned JWT verification](https://lagune.ai/docs/hooks/jwt.md): Sweep a codebase for JWT verification with an unsafe or missing algorithm pin, or score a single call, from the command line.
 - [network hook: Score URLs for SSRF](https://lagune.ai/docs/hooks/network.md): Score one or many fetch destinations for SSRF, straight from the command line.
 - [regex hook: Detect ReDoS Patterns](https://lagune.ai/docs/hooks/regex.md): Sweep a codebase for ReDoS-prone regex, or score a single pattern, from the command line.
 - [secrets hook: Detect hardcoded secrets](https://lagune.ai/docs/hooks/secrets.md): Sweep a codebase for hardcoded credentials from the command line.

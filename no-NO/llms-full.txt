@@ -43,7 +43,7 @@ Liker du **Lagune**? [Gi oss en ⭐ på **GitHub**](https://github.com/wellwelwe
 **Info**
 
 - **Lagune** kjører på **Node.js** i bakgrunnen, men du bruker det språket du vil.
-- Vil du kjøre helt offline, installerer du **Lagune** i prosjektet ditt med `npm i -D lagune@0.21.0`.
+- Vil du kjøre helt offline, installerer du **Lagune** i prosjektet ditt med `npm i -D lagune@0.22.0`.
 
 ## Kategorier
 
@@ -395,7 +395,7 @@ Skriv `$` og kommandoen med navnet på pluginen foran, etterfulgt av teksten din
 Sandkassen i **Codex** har ingen nettverkstilgang. Installer motoren i prosjektet ditt fra din egen terminal, én gang og etter hver oppdatering:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Vanlige spørsmål
@@ -414,7 +414,7 @@ Skriv $ og kommandoen med navnet på pluginen foran, etterfulgt av teksten din, 
 
 ### Fungerer Lagune i sandkassen til Codex?
 
-Ja, når du har installert motoren i prosjektet ditt med npm i -D lagune@0.21.0 fra din egen terminal, én gang og etter hver oppdatering.
+Ja, når du har installert motoren i prosjektet ditt med npm i -D lagune@0.22.0 fra din egen terminal, én gang og etter hver oppdatering.
 
 ---
 
@@ -915,7 +915,7 @@ Skriv inn kommandoene med navn, for eksempel `/lagune-charter`, eller med navnet
 Sandkassen i **Muse Code** kan ikke laste ned motoren. Installer den i prosjektet ditt fra din egen terminal, først én gang og deretter etter hver oppdatering:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Vanlige spørsmål
@@ -934,7 +934,7 @@ Skriv dem inn med navn, for eksempel /lagune-charter, eller med navnet på plugi
 
 ### Fungerer Lagune i sandkassen til Muse Code?
 
-Ja, når du installerer motoren i prosjektet ditt med npm i -D lagune@0.21.0 fra din egen terminal, først én gang og deretter etter hver oppdatering.
+Ja, når du installerer motoren i prosjektet ditt med npm i -D lagune@0.22.0 fra din egen terminal, først én gang og deretter etter hver oppdatering.
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 Installer den nye versjonen over den gamle for å oppdatere **Lagune**, og legg til `-g` hvis du installerte den for alle prosjektene dine:
 
 ```bash
-opencode plugin lagune@0.21.0 --force
+opencode plugin lagune@0.22.0 --force
 ```
 
 ## Kommandoer
@@ -1016,7 +1016,7 @@ I OpenCode 2.x kjører du opencode plugin add lagune. I OpenCode 1.x kjører du 
 
 ### Hvordan oppdaterer jeg Lagune i OpenCode?
 
-I OpenCode 2.x kjører du opencode plugin update lagune, deretter opencode reload. I OpenCode 1.x kjører du opencode plugin lagune@0.21.0 --force.
+I OpenCode 2.x kjører du opencode plugin update lagune, deretter opencode reload. I OpenCode 1.x kjører du opencode plugin lagune@0.22.0 --force.
 
 ### Hvordan kjører jeg kommandoene til Lagune i OpenCode?
 
@@ -1232,7 +1232,7 @@ Kjør `gh skill update --all` og les alle utdataene, om nødvendig etter å ha o
 I en sandkasse uten nettverkstilgang kan ikke kommandoene laste ned motoren. Installer den i prosjektet ditt fra din egen terminal, først én gang og deretter etter hver oppdatering:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Vanlige spørsmål
@@ -2362,6 +2362,8 @@ Når du ikke har grunn til å stole på repositoryet, siden dets egne .gitignore
 
 # Hook agent: Oppdag agentløkker uten grense
 
+> Denne siden er utdatert sammenlignet med den engelske versjonen. [Les originalversjonen](https://lagune.ai/docs/hooks/agent).
+
 > Skann en kodebase for agent- og LLM-kall uten grense for steg eller tid, eller vurder ett enkelt kall, rett fra kommandolinjen.
 
 Kanonisk URL: https://lagune.ai/no-NO/docs/hooks/agent
@@ -2853,6 +2855,8 @@ Terraform og HCL (.tf, .tf.json, .hcl), Dockerfiles og workflow- og action-YAML 
 
 # Hook interpreter: Flagg sinks for dynamisk kodekjøring
 
+> Denne siden er utdatert sammenlignet med den engelske versjonen. [Les originalversjonen](https://lagune.ai/docs/hooks/interpreter).
+
 > Skann en kodebase etter sinks for dynamisk kodekjøring på tvers av språk, eller vurder ett enkelt kodeutdrag, rett fra kommandolinjen.
 
 Kanonisk URL: https://lagune.ai/no-NO/docs/hooks/interpreter
@@ -2960,6 +2964,8 @@ Den leser språkene i tabellen "Støttede språk", gjenkjent etter filendelse, o
 ---
 
 # Hook jwt: Oppdag JWT-verifisering uten låst algoritme
+
+> Denne siden er utdatert sammenlignet med den engelske versjonen. [Les originalversjonen](https://lagune.ai/docs/hooks/jwt).
 
 > Skann en kodebase etter JWT-verifisering uten låst algoritme, eller vurder ett enkelt kall, rett fra kommandolinjen.
 
@@ -3800,7 +3806,7 @@ La **Lagune** revidere prosjektet ditt på egen hånd etter en tidsplan, enten v
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults

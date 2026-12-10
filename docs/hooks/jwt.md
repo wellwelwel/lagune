@@ -1,9 +1,9 @@
-# jwt hook: Detect unpinned JWT verification
+# jwt hook: Detect unsafe and unpinned JWT verification
 
-> Sweep a codebase for JWT verification without an algorithm pin, or score a single call, from the command line.
+> Sweep a codebase for JWT verification with an unsafe or missing algorithm pin, or score a single call, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/jwt
-Last updated: 2026-11-04
+Last updated: 2026-12-10
 
 The `jwt` hook flags **JWT verification without an algorithm pin**, the algorithm-confusion hole where a verifier trusts the token's own `alg` header, and **verification turned off entirely**. It is **language-aware**, reading each file by its own JWT library, and it is the deterministic engine behind the [`federation` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -21,19 +21,20 @@ npx lagune read jwt --file auth.ts # scans a single file
 
 ```bash
 npx lagune read jwt --lang javascript --pattern 'jwt.verify(token, secret)'                         # => unpinned
-npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, options={"verify_signature": False})' # => unpinned
+npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, options={"verify_signature": False})' # => unsafe
 npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, algorithms=["HS256"])'                # => safe
 ```
 
-Every line under **Unpinned JWT verification found** is a verify call that sets no `algorithms` allowlist (where the library needs one), accepts an unsafe one (`none`, or an asymmetric algorithm mixed with HMAC), or disables signature checking outright, so it trusts the token's own `alg`. A confirmed exposure, so the hook exits non-zero. A clean run prints `no unpinned JWT verification found`.
+Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: whether one is needed depends on what the resolved release does with the key the call passes: jsonwebtoken and jose tie the algorithm to the key, PyJWT 2 and later require a list, and jsonwebtoken before 9 accepts `none` when the key is empty, so confirm the release the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
 
 ## How to read the verdict
 
-| Verdict    | Meaning                                                                                                        |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `unpinned` | A verify call with no algorithm allowlist (where one is needed), an unsafe one, or with verification disabled. |
-| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                      |
-| `invalid`  | The snippet contains no recognizable verify call to judge.                                                     |
+| Verdict    | Meaning                                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsafe`   | A verify call with an unsafe allowlist, including one read from the token's own header, or with verification disabled.                          |
+| `unpinned` | A verify call with no allowlist in the call or where the snippet declares its options, where the library may need one. A lead, never a failure. |
+| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                                                       |
+| `invalid`  | The snippet contains no recognizable verify call to judge.                                                                                      |
 
 ### CLI options
 
@@ -66,9 +67,9 @@ npx lagune write add --ignore test/fixtures --checker jwt
 
 ### Supported languages
 
-The scan reads these libraries, keyed by file extension. Because some pin the algorithm implicitly (a missing explicit list is sound), the "no allowlist ⇒ unpinned" rule applies only where the library expects an explicit one, so a correctly-configured call is never flagged.
+The scan reads these libraries, keyed by file extension. Because some pin the algorithm implicitly (a missing explicit list is sound), the "no allowlist ⇒ unpinned" lead applies only where the library may expect an explicit one, so a correctly-configured call is never flagged.
 
-| Language                    | Library                 | Flags no-allowlist as unpinned?                                 | Always flags                                    |
+| Language                    | Library                 | Leads a no-allowlist call as unpinned?                          | Always flags                                    |
 | --------------------------- | ----------------------- | --------------------------------------------------------------- | ----------------------------------------------- |
 | **JavaScript / TypeScript** | jsonwebtoken, jose      | Yes                                                             | `none`, asymmetric+HMAC mix                     |
 | **Python**                  | PyJWT, python-jose      | Yes (PyJWT requires it, python-jose defaults `algorithms=None`) | `none`, `verify_signature: False`               |
@@ -87,4 +88,4 @@ The hook decides only the algorithm pin: the claim, key, and flow checks are jud
 
 ### What is JWT algorithm confusion?
 
-A verifier that reads the algorithm from the token header lets an attacker swap RS256 for HS256 and sign with the public key. Pinning a sound algorithm allowlist in code prevents it, and the jwt hook flags a verify call that sets none or an unsafe one.
+A verifier that reads the algorithm from the token header lets an attacker swap RS256 for HS256 and sign with the public key. Pinning a sound algorithm allowlist in code prevents it. The jwt hook fails on an unsafe allowlist or disabled verification, and leads a call with no allowlist to a check of the library version.

@@ -1,5 +1,7 @@
 # jwt hook：检测未固定算法的 JWT 验证
 
+> 本页内容已落后于英文版本。[阅读原文](https://lagune.ai/docs/hooks/jwt)。
+
 > 在命令行中扫描代码库里未固定算法的 JWT 验证，或评估单个调用。
 
 规范链接: https://lagune.ai/zh-CN/docs/hooks/jwt

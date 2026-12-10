@@ -1,5 +1,7 @@
 # Hook jwt: find JWT-verifikation uden fastlåst algoritme
 
+> Denne side er forældet i forhold til den engelske version. [Læs den originale version](https://lagune.ai/docs/hooks/jwt).
+
 > Gennemsøg en kodebase for JWT-verifikation uden fastlåst algoritme, eller vurdér et enkelt kald, fra kommandolinjen.
 
 Kanonisk URL: https://lagune.ai/da-DK/docs/hooks/jwt

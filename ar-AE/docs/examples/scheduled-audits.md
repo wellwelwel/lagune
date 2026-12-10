@@ -5,7 +5,7 @@
 Canonical: https://lagune.ai/ar-AE/docs/examples/scheduled-audits
 اللغة: ar-AE
 الأصل: https://lagune.ai/docs/examples/scheduled-audits
-آخر تحديث: 2026-11-09
+آخر تحديث: 2026-11-25
 
 جدول **Lagune** ليدقّق مشروعك تلقائيًا، فإما أن يبلّغ عمّا يجده أو يشغّل مسار الفريق الأزرق كاملًا.
 
@@ -34,7 +34,7 @@ Canonical: https://lagune.ai/ar-AE/docs/examples/scheduled-audits
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults
@@ -51,7 +51,7 @@ Canonical: https://lagune.ai/ar-AE/docs/examples/scheduled-audits
   ثم افتح pull request بتغييراتك.
   ```
 
-  | المزوّد                                                | `<type>`    | `<url>`                                             |
+  | المزوّد                                                 | `<type>`    | `<url>`                                             |
   | ------------------------------------------------------ | ----------- | --------------------------------------------------- |
   | **OpenAI**                                             | `openai`    | `https://api.openai.com/v1`                         |
   | **Anthropic**                                          | `anthropic` | `https://api.anthropic.com`                         |

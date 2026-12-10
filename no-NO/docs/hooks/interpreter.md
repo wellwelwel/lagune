@@ -1,5 +1,7 @@
 # Hook interpreter: Flagg sinks for dynamisk kodekjøring
 
+> Denne siden er utdatert sammenlignet med den engelske versjonen. [Les originalversjonen](https://lagune.ai/docs/hooks/interpreter).
+
 > Skann en kodebase etter sinks for dynamisk kodekjøring på tvers av språk, eller vurder ett enkelt kodeutdrag, rett fra kommandolinjen.
 
 Kanonisk URL: https://lagune.ai/no-NO/docs/hooks/interpreter

@@ -1,5 +1,7 @@
 # Hook jwt : détecter une vérification JWT sans algorithme épinglé
 
+> Cette page n'est plus à jour par rapport à sa version anglaise. [Lire la version originale](https://lagune.ai/docs/hooks/jwt).
+
 > Analysez une base de code à la recherche de vérifications JWT sans algorithme épinglé, ou évaluez un seul appel, en ligne de commande.
 
 Canonique: https://lagune.ai/fr-FR/docs/hooks/jwt

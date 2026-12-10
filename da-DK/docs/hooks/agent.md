@@ -1,5 +1,7 @@
 # Hook agent: find agentløkker uden loft
 
+> Denne side er forældet i forhold til den engelske version. [Læs den originale version](https://lagune.ai/docs/hooks/agent).
+
 > Gennemsøg en kodebase for agent- og LLM-kald uden loft over trin eller tid, eller vurdér et enkelt kald, fra kommandolinjen.
 
 Kanonisk URL: https://lagune.ai/da-DK/docs/hooks/agent

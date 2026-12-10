@@ -1,5 +1,7 @@
 # Hook jwt: detecta verificaciones de JWT sin algoritmo fijado
 
+> Esta página está desactualizada respecto a su versión en inglés. [Leer la versión original](https://lagune.ai/docs/hooks/jwt).
+
 > Analiza un proyecto en busca de verificaciones de JWT que no fijan el algoritmo, o evalúa una sola llamada, desde la línea de comandos.
 
 URL canónica: https://lagune.ai/es-ES/docs/hooks/jwt

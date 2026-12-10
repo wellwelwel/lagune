@@ -1,5 +1,7 @@
 # interpreter hook：标记动态代码执行 sink
 
+> 本页内容已落后于英文版本。[阅读原文](https://lagune.ai/docs/hooks/interpreter)。
+
 > 在命令行中扫描代码库里多种语言的动态代码执行 sink，或评估单个代码片段。
 
 规范链接: https://lagune.ai/zh-CN/docs/hooks/interpreter

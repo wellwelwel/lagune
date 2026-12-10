@@ -1,5 +1,7 @@
 # agent hook'u: sınırsız ajan döngülerini tespit edin
 
+> Bu sayfa İngilizce sürümünün gerisinde kaldı. [Orijinal sürümü okuyun](https://lagune.ai/docs/hooks/agent).
+
 > Kod tabanını adım veya süre sınırı olmayan ajan ve LLM çağrılarına karşı tarayın ya da tek bir çağrıyı doğrudan komut satırından değerlendirin.
 
 Kanonik URL: https://lagune.ai/tr-TR/docs/hooks/agent

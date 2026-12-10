@@ -41,7 +41,7 @@ Love **Lagune**? [Give us a ⭐ on **GitHub**](https://github.com/wellwelwel/lag
 **Info**
 
 - **Lagune** runs on **Node.js** under the hood, but you use whatever language you want.
-- To run completely offline, install **Lagune** in your project with `npm i -D lagune@0.21.0`.
+- To run completely offline, install **Lagune** in your project with `npm i -D lagune@0.22.0`.
 
 ## Categories
 
@@ -407,7 +407,7 @@ Type `$` and the command under the plugin's name, followed by your input, such a
 **Codex**'s sandbox has no network access. Install the engine in your project from your own terminal, once and after each update:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Frequently Asked Questions
@@ -426,7 +426,7 @@ Type $ and the command under the plugin's name, followed by your input, such as 
 
 ### Does Lagune work inside Codex's sandbox?
 
-Yes, once you install the engine in your project with npm i -D lagune@0.21.0 from your own terminal, once and after each update.
+Yes, once you install the engine in your project with npm i -D lagune@0.22.0 from your own terminal, once and after each update.
 
 ---
 
@@ -909,7 +909,7 @@ Type the commands by name, such as `/lagune-charter`, or under the plugin's name
 **Muse Code**'s sandbox cannot download the engine. Install it in your project from your own terminal, once and after each update:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Frequently Asked Questions
@@ -928,7 +928,7 @@ Type them by name, such as /lagune-charter, or under the plugin's name, such as 
 
 ### Does Lagune work inside Muse Code's sandbox?
 
-Yes, once you install the engine in your project with npm i -D lagune@0.21.0 from your own terminal, once and after each update.
+Yes, once you install the engine in your project with npm i -D lagune@0.22.0 from your own terminal, once and after each update.
 
 ---
 
@@ -987,7 +987,7 @@ opencode reload
 To update **Lagune**, install the new release over the old one, adding `-g` if you installed it for all your projects:
 
 ```bash
-opencode plugin lagune@0.21.0 --force
+opencode plugin lagune@0.22.0 --force
 ```
 
 ## Commands
@@ -1008,7 +1008,7 @@ On OpenCode 2.x, run opencode plugin add lagune. On OpenCode 1.x, run opencode p
 
 ### How do I update Lagune on OpenCode?
 
-On OpenCode 2.x, run opencode plugin update lagune, then opencode reload. On OpenCode 1.x, run opencode plugin lagune@0.21.0 --force.
+On OpenCode 2.x, run opencode plugin update lagune, then opencode reload. On OpenCode 1.x, run opencode plugin lagune@0.22.0 --force.
 
 ### How do I run Lagune's commands on OpenCode?
 
@@ -1218,7 +1218,7 @@ Run `gh skill update --all` and read its complete output, redirecting it to a te
 In a sandbox without network access, the commands cannot download the engine. Install it in your project from your own terminal, once and after each update:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Frequently Asked Questions
@@ -2332,9 +2332,9 @@ When the repository is not yours to trust, since its own .gitignore files could 
 > Sweep a codebase for agent/LLM calls with no step or time cap, or score a single call, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/agent
-Last updated: 2026-11-04
+Last updated: 2026-12-10
 
-The `agent` hook flags **agent runtimes that loop with no turn, budget, or time cap**, the runaway-autonomy hole that turns a crafted input into unbounded cost or prompt-injection escalation. It is **language-aware**, covering the two agent-framework ecosystems: **JavaScript** (the **Claude** agent SDK `query` runtime) and **Python** (**LangChain**, **LangGraph**, **CrewAI**, **OpenAI Agents**). It is the deterministic engine behind the [`llm` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
+The `agent` hook flags **agent runtimes that loop with no turn, budget, or time cap**, the runaway-autonomy hole that turns a crafted input into unbounded cost or prompt-injection escalation. It is **language-aware**, covering the two agent-framework ecosystems: **JavaScript** (the **Claude** agent SDK `query` runtime) and **Python** (the **Claude** agent SDK, **LangChain**, **LangGraph**, **CrewAI**, **OpenAI Agents**). It is the deterministic engine behind the [`llm` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
 ## Run it
 
@@ -2351,18 +2351,20 @@ npx lagune read agent --file chat.ts # scans a single file
 ```bash
 npx lagune read agent --lang javascript --pattern 'query({ prompt })'                           # => uncapped
 npx lagune read agent --lang javascript --pattern 'query({ prompt, options: { maxTurns: 5 } })' # => safe
+npx lagune read agent --lang javascript --pattern 'query({ prompt, options })'                  # => undetermined
 npx lagune read agent --lang python --pattern 'AgentExecutor(agent=a, max_iterations=None)'     # => uncapped
 ```
 
-Every line under **Uncapped agent loops found** is, in a file that imports an agent SDK, either the Claude agent SDK `query` runtime called with no turn, budget, or time cap (JavaScript, unbounded by default), or an explicit removal of a framework's default cap such as `max_iterations=None` / `max_turns=None` (Python, capped by default). Either exits non-zero. The Vercel AI SDK `generateText`/`streamText` default to a single step (`stopWhen: stepCountIs(1)`), so a bare call there cannot loop and is not flagged, and an ordinary `db.query(...)` is never mistaken for an agent call. A clean run prints `no uncapped agent loops found`.
+Every line under **Uncapped agent loops found** is a loop the code proves unbounded, in a file that imports an agent SDK: a **Claude** agent SDK call, in **JavaScript** or **Python**, whose own arguments set no turn, budget, or time cap, since that runtime has none by default, or an explicit removal of a framework's default cap, such as `max_iterations=None` or an infinite value (**Python**, capped by default). Either exits non-zero. A cap of `0`, `Infinity`, `null`, or `undefined` caps nothing. When a call takes its options from a variable or another call, the hook looks for the cap where the file declares them, and a call it cannot settle that way is listed under **Agent loops to review manually**, a lead that never fails the run. The **Vercel** AI SDK `generateText`/`streamText` default to a single step (`stopWhen: stepCountIs(1)`), so a bare call there cannot loop and is not flagged, and an ordinary `db.query(...)` is never mistaken for an agent call. A clean run prints `no uncapped agent loops found`.
 
 ## How to read the verdict
 
-| Verdict    | Meaning                                                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------ |
-| `uncapped` | A `query` runtime call with no cap (JS), or an explicit cap removal (`=None`, Py).               |
-| `safe`     | A `query` call that sets a cap, a single-step generation, or a capped-by-default framework call. |
-| `invalid`  | The snippet contains no recognizable agent call to judge.                                        |
+| Verdict        | Meaning                                                                                                                                             |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uncapped`     | A **Claude** agent SDK call whose own arguments set no cap, or an explicit cap removal (`None` or infinity, **Python**).                            |
+| `safe`         | A call that sets a cap, in its arguments or in what the snippet declares for them, a single-step generation, or a capped-by-default framework call. |
+| `undetermined` | A call whose options come from outside the snippet, with no cap in what the snippet declares.                                                       |
+| `invalid`      | The snippet contains no recognizable agent call to judge.                                                                                           |
 
 ### CLI options
 
@@ -2971,7 +2973,7 @@ Terraform/HCL (.tf, .tf.json, .hcl), Dockerfiles, and GitHub Actions workflow an
 > Sweep a codebase for dynamic-code-execution sinks across languages, or score a single snippet, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/interpreter
-Last updated: 2026-11-04
+Last updated: 2026-12-10
 
 The `interpreter` hook flags **dynamic-code-execution sinks**: constructs that turn data into running code or hand it to a shell, from `eval` to native deserialization. It is language-aware, reading each file by its own rules, and it is the deterministic engine behind the [`interpreter` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -3038,19 +3040,19 @@ npx lagune write add --ignore test/fixtures --checker interpreter
 
 The scan reads these languages, keyed by file extension, each checked against its own set of dynamic-execution sinks.
 
-| #   | Language                    | Extensions                                                                                                   | Sinks it flags                                                                                                                                                                                                |
-| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **JavaScript / TypeScript** | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.astro`, `.vue`, `.svelte`, `.marko`, `.riot` | `eval()`, Function constructor, string-body `setTimeout`/`setInterval`, `vm` module, `child_process` exec, dynamic `require()`, dynamic `import()`                                                            |
-| 2   | **Python**                  | `.py`, `.pyi`                                                                                                | `eval`/`exec`, `__import__()`, `os.system`/`os.popen`, `subprocess` `shell=True`, `pickle.load`/`loads`, `yaml.load` (unsafe)                                                                                 |
-| 3   | **Ruby**                    | `.rb`                                                                                                        | eval family (`instance_eval`/`class_eval`/`module_eval`/`eval`), `system`/`exec`, backticks or `%x`, `Kernel#open` / `IO.popen`/`read`/`binread` / `Open3`, `Process.spawn`, `Marshal.load`                   |
-| 4   | **Go**                      | `.go`                                                                                                        | `exec.Command`/`exec.CommandContext`, `plugin.Open`                                                                                                                                                           |
-| 5   | **PHP**                     | `.php`                                                                                                       | `eval()`, `assert()` on string, `create_function()`, shell exec (`system`/`exec`/`shell_exec`/`passthru`/`popen`/`proc_open`), `call_user_func`/`call_user_func_array`, `include`/`require` with runtime path |
-| 6   | **Rust**                    | `.rs`                                                                                                        | `Command::new`, `process::Command`                                                                                                                                                                            |
-| 7   | **Java**                    | `.java`                                                                                                      | `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                              |
-| 8   | **Kotlin**                  | `.kt`, `.kts`                                                                                                | The JVM sinks: `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                               |
-| 9   | **C#**                      | `.cs`                                                                                                        | `Process.Start` / `new Process`, `BinaryFormatter`, `Assembly.Load`                                                                                                                                           |
-| 10  | **C**                       | `.c`, `.h`                                                                                                   | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                    |
-| 11  | **C++**                     | `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.hxx`                                                                 | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                    |
+| #   | Language                    | Extensions                                                                                                   | Sinks it flags                                                                                                                                                                                                                |
+| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **JavaScript / TypeScript** | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.astro`, `.vue`, `.svelte`, `.marko`, `.riot` | `eval()`, Function constructor, string-body `setTimeout`/`setInterval`, `vm` module, `exec`/`execSync` with a string command, any file importing `child_process` (its calls to read), dynamic `require()`, dynamic `import()` |
+| 2   | **Python**                  | `.py`, `.pyi`                                                                                                | `eval`/`exec`, `__import__()`, `os.system`/`os.popen`, `subprocess` `shell=True`, `pickle.load`/`loads`, `yaml.load` without a safe loader, `yaml.unsafe_load`                                                                |
+| 3   | **Ruby**                    | `.rb`                                                                                                        | eval family (`instance_eval`/`class_eval`/`module_eval`/`eval`), `system`/`exec`, backticks or `%x`, `Kernel#open` / `IO.popen`/`read`/`binread` / `Open3`, `Process.spawn`, `Marshal.load`                                   |
+| 4   | **Go**                      | `.go`                                                                                                        | `exec.Command`/`exec.CommandContext`, `plugin.Open`                                                                                                                                                                           |
+| 5   | **PHP**                     | `.php`                                                                                                       | `eval()`, `assert()` on string, `create_function()`, shell exec (`system`/`exec`/`shell_exec`/`passthru`/`popen`/`proc_open`), `call_user_func`/`call_user_func_array`, `include`/`require` with runtime path                 |
+| 6   | **Rust**                    | `.rs`                                                                                                        | `Command::new`, `process::Command`                                                                                                                                                                                            |
+| 7   | **Java**                    | `.java`                                                                                                      | `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                                              |
+| 8   | **Kotlin**                  | `.kt`, `.kts`                                                                                                | The JVM sinks: `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                               |
+| 9   | **C#**                      | `.cs`                                                                                                        | `Process.Start` / `new Process`, `BinaryFormatter`, `Assembly.Load`                                                                                                                                                           |
+| 10  | **C**                       | `.c`, `.h`                                                                                                   | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                                    |
+| 11  | **C++**                     | `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.hxx`                                                                 | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                                    |
 
 **Best-effort, not exhaustive**
 
@@ -3072,12 +3074,12 @@ It reads the languages in the Supported languages table, keyed by file extension
 
 ---
 
-# jwt hook: Detect unpinned JWT verification
+# jwt hook: Detect unsafe and unpinned JWT verification
 
-> Sweep a codebase for JWT verification without an algorithm pin, or score a single call, from the command line.
+> Sweep a codebase for JWT verification with an unsafe or missing algorithm pin, or score a single call, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/jwt
-Last updated: 2026-11-04
+Last updated: 2026-12-10
 
 The `jwt` hook flags **JWT verification without an algorithm pin**, the algorithm-confusion hole where a verifier trusts the token's own `alg` header, and **verification turned off entirely**. It is **language-aware**, reading each file by its own JWT library, and it is the deterministic engine behind the [`federation` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -3095,19 +3097,20 @@ npx lagune read jwt --file auth.ts # scans a single file
 
 ```bash
 npx lagune read jwt --lang javascript --pattern 'jwt.verify(token, secret)'                         # => unpinned
-npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, options={"verify_signature": False})' # => unpinned
+npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, options={"verify_signature": False})' # => unsafe
 npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, algorithms=["HS256"])'                # => safe
 ```
 
-Every line under **Unpinned JWT verification found** is a verify call that sets no `algorithms` allowlist (where the library needs one), accepts an unsafe one (`none`, or an asymmetric algorithm mixed with HMAC), or disables signature checking outright, so it trusts the token's own `alg`. A confirmed exposure, so the hook exits non-zero. A clean run prints `no unpinned JWT verification found`.
+Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: whether one is needed depends on what the resolved release does with the key the call passes: jsonwebtoken and jose tie the algorithm to the key, PyJWT 2 and later require a list, and jsonwebtoken before 9 accepts `none` when the key is empty, so confirm the release the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
 
 ## How to read the verdict
 
-| Verdict    | Meaning                                                                                                        |
-| ---------- | -------------------------------------------------------------------------------------------------------------- |
-| `unpinned` | A verify call with no algorithm allowlist (where one is needed), an unsafe one, or with verification disabled. |
-| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                      |
-| `invalid`  | The snippet contains no recognizable verify call to judge.                                                     |
+| Verdict    | Meaning                                                                                                                                         |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsafe`   | A verify call with an unsafe allowlist, including one read from the token's own header, or with verification disabled.                          |
+| `unpinned` | A verify call with no allowlist in the call or where the snippet declares its options, where the library may need one. A lead, never a failure. |
+| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                                                       |
+| `invalid`  | The snippet contains no recognizable verify call to judge.                                                                                      |
 
 ### CLI options
 
@@ -3140,9 +3143,9 @@ npx lagune write add --ignore test/fixtures --checker jwt
 
 ### Supported languages
 
-The scan reads these libraries, keyed by file extension. Because some pin the algorithm implicitly (a missing explicit list is sound), the "no allowlist ⇒ unpinned" rule applies only where the library expects an explicit one, so a correctly-configured call is never flagged.
+The scan reads these libraries, keyed by file extension. Because some pin the algorithm implicitly (a missing explicit list is sound), the "no allowlist ⇒ unpinned" lead applies only where the library may expect an explicit one, so a correctly-configured call is never flagged.
 
-| Language                    | Library                 | Flags no-allowlist as unpinned?                                 | Always flags                                    |
+| Language                    | Library                 | Leads a no-allowlist call as unpinned?                          | Always flags                                    |
 | --------------------------- | ----------------------- | --------------------------------------------------------------- | ----------------------------------------------- |
 | **JavaScript / TypeScript** | jsonwebtoken, jose      | Yes                                                             | `none`, asymmetric+HMAC mix                     |
 | **Python**                  | PyJWT, python-jose      | Yes (PyJWT requires it, python-jose defaults `algorithms=None`) | `none`, `verify_signature: False`               |
@@ -3161,7 +3164,7 @@ The hook decides only the algorithm pin: the claim, key, and flow checks are jud
 
 ### What is JWT algorithm confusion?
 
-A verifier that reads the algorithm from the token header lets an attacker swap RS256 for HS256 and sign with the public key. Pinning a sound algorithm allowlist in code prevents it, and the jwt hook flags a verify call that sets none or an unsafe one.
+A verifier that reads the algorithm from the token header lets an attacker swap RS256 for HS256 and sign with the public key. Pinning a sound algorithm allowlist in code prevents it. The jwt hook fails on an unsafe allowlist or disabled verification, and leads a call with no allowlist to a check of the library version.
 
 ---
 
@@ -4015,7 +4018,7 @@ Schedule **Lagune** to audit your project on its own, either reporting what it f
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults

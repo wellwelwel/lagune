@@ -1,5 +1,7 @@
 # agent hook：检测没有上限的智能体循环
 
+> 本页内容已落后于英文版本。[阅读原文](https://lagune.ai/docs/hooks/agent)。
+
 > 在命令行中扫描代码库里没有步数或时间上限的智能体或 LLM 调用，或评估单个调用。
 
 规范链接: https://lagune.ai/zh-CN/docs/hooks/agent

@@ -5,7 +5,7 @@
 Canonical: https://lagune.ai/th-TH/docs/commands/harden
 ภาษา: th-TH
 ต้นฉบับ: https://lagune.ai/docs/commands/harden
-อัปเดตล่าสุด: 2026-11-07
+อัปเดตล่าสุด: 2026-11-25
 
 🔧 นำการแก้ไขจากแผนไปใช้กับโค้ดของคุณอย่างปลอดภัย ทีละรายการ
 

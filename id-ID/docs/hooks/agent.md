@@ -1,5 +1,7 @@
 # Hook agent: deteksi loop agen tanpa batas
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/agent).
+
 > Pindai basis kode untuk menemukan panggilan agen dan LLM tanpa batas langkah atau waktu, atau nilai satu panggilan, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/agent

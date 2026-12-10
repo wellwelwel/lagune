@@ -1,5 +1,7 @@
 # Hook jwt: deteksi verifikasi JWT tanpa algoritma yang dikunci
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/jwt).
+
 > Pindai basis kode untuk menemukan verifikasi JWT tanpa algoritma yang dikunci, atau nilai satu panggilan, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/jwt

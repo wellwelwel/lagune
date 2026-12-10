@@ -1,5 +1,7 @@
 # Hook interpreter: sinalize pontos de execução dinâmica de código
 
+> Esta página está desatualizada em relação à versão em inglês. [Ler a versão original](https://lagune.ai/docs/hooks/interpreter).
+
 > Varra um código em busca de pontos de execução dinâmica de código em várias linguagens, ou avalie um único trecho, direto da linha de comando.
 
 Canônica: https://lagune.ai/pt-BR/docs/hooks/interpreter

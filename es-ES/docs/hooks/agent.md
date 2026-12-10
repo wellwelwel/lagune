@@ -1,5 +1,7 @@
 # Hook agent: detecta bucles de agente sin límite
 
+> Esta página está desactualizada respecto a su versión en inglés. [Leer la versión original](https://lagune.ai/docs/hooks/agent).
+
 > Analiza un proyecto en busca de llamadas a agentes y LLM sin límite de pasos ni de tiempo, o evalúa una sola llamada, desde la línea de comandos.
 
 URL canónica: https://lagune.ai/es-ES/docs/hooks/agent

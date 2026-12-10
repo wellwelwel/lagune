@@ -5,7 +5,7 @@
 कैनोनिकल: https://lagune.ai/hi-IN/docs/install/qwen-code
 भाषा: hi-IN
 मूल: https://lagune.ai/docs/install/qwen-code
-आख़िरी अपडेट: 2026-11-06
+आख़िरी अपडेट: 2026-11-25
 
 अपने टर्मिनल से एक्सटेंशन इंस्टॉल करें:
 

@@ -1,5 +1,7 @@
 # Hook interpreter: tandai sink eksekusi kode dinamis
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/interpreter).
+
 > Pindai basis kode untuk menemukan sink eksekusi kode dinamis di berbagai bahasa, atau nilai satu potongan kode, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/interpreter

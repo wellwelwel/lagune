@@ -43,7 +43,7 @@ Lagune представляет собой открытый процесс Secur
 **Информация**
 
 - Внутри **Lagune** работает на **Node.js**, но вы пишете на любом языке.
-- Чтобы работать полностью офлайн, установите **Lagune** в проект командой `npm i -D lagune@0.21.0`.
+- Чтобы работать полностью офлайн, установите **Lagune** в проект командой `npm i -D lagune@0.22.0`.
 
 ## Категории
 
@@ -395,7 +395,7 @@ codex plugin marketplace upgrade lagune
 У песочницы **Codex** нет доступа к сети. Установите движок в проект из своего терминала, один раз и после каждого обновления:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Частые вопросы
@@ -414,7 +414,7 @@ npm i -D lagune@0.21.0
 
 ### Работает ли Lagune внутри песочницы Codex?
 
-Да, если установить движок в проект командой npm i -D lagune@0.21.0 из своего терминала, один раз и после каждого обновления.
+Да, если установить движок в проект командой npm i -D lagune@0.22.0 из своего терминала, один раз и после каждого обновления.
 
 ---
 
@@ -915,7 +915,7 @@ muse plugins install lagune@lagune
 Песочница **Muse Code** не может скачать движок. Установите его в проект из своего терминала, один раз и после каждого обновления:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Частые вопросы
@@ -934,7 +934,7 @@ npm i -D lagune@0.21.0
 
 ### Работает ли Lagune внутри песочницы Muse Code?
 
-Да, если установить движок в проект командой npm i -D lagune@0.21.0 из своего терминала, один раз и после каждого обновления.
+Да, если установить движок в проект командой npm i -D lagune@0.22.0 из своего терминала, один раз и после каждого обновления.
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 Чтобы обновить **Lagune**, установите новый релиз поверх старого, добавив `-g`, если вы устанавливали его для всех своих проектов:
 
 ```bash
-opencode plugin lagune@0.21.0 --force
+opencode plugin lagune@0.22.0 --force
 ```
 
 ## Команды
@@ -1016,7 +1016,7 @@ opencode plugin lagune@0.21.0 --force
 
 ### Как обновить Lagune в OpenCode?
 
-В OpenCode 2.x выполните opencode plugin update lagune, затем opencode reload. В OpenCode 1.x выполните opencode plugin lagune@0.21.0 --force.
+В OpenCode 2.x выполните opencode plugin update lagune, затем opencode reload. В OpenCode 1.x выполните opencode plugin lagune@0.22.0 --force.
 
 ### Как запускать команды Lagune в OpenCode?
 
@@ -1232,7 +1232,7 @@ gh skill update --all
 В песочнице без доступа к сети команды не могут скачать движок. Установите его в проект из своего терминала, один раз и после каждого обновления:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Частые вопросы
@@ -2362,6 +2362,8 @@ Skipped 25 paths that Git ignores and 3 paths that .lagune/configs.json ignores.
 
 # Хук agent: обнаружение неограниченных циклов агентов
 
+> Эта страница устарела по сравнению с английской версией. [Читать оригинал](https://lagune.ai/docs/hooks/agent).
+
 > Проверьте кодовую базу на вызовы агентов и LLM без ограничения шагов или времени или оцените отдельный вызов из командной строки.
 
 Канонический URL: https://lagune.ai/ru-RU/docs/hooks/agent
@@ -2853,6 +2855,8 @@ Terraform и HCL (.tf, .tf.json, .hcl), Dockerfile, а также YAML рабо�
 
 # Хук interpreter: поиск точек динамического выполнения кода
 
+> Эта страница устарела по сравнению с английской версией. [Читать оригинал](https://lagune.ai/docs/hooks/interpreter).
+
 > Проверьте кодовую базу на точки динамического выполнения кода на разных языках или оцените отдельный фрагмент из командной строки.
 
 Канонический URL: https://lagune.ai/ru-RU/docs/hooks/interpreter
@@ -2960,6 +2964,8 @@ npx lagune write add --ignore test/fixtures --checker interpreter
 ---
 
 # Хук jwt: обнаружение проверки JWT без закрепленного алгоритма
+
+> Эта страница устарела по сравнению с английской версией. [Читать оригинал](https://lagune.ai/docs/hooks/jwt).
 
 > Проверьте кодовую базу на проверку JWT без закрепленного алгоритма или оцените отдельный вызов из командной строки.
 
@@ -3800,7 +3806,7 @@ npx lagune write add --categories owasp ai javascript
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults

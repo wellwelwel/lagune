@@ -1,5 +1,7 @@
 # Hook agent: rileva i loop di agenti senza limiti
 
+> Questa pagina non è aggiornata rispetto alla versione inglese. [Leggi la versione originale](https://lagune.ai/docs/hooks/agent).
+
 > Analizza una codebase alla ricerca di chiamate ad agenti e LLM senza limite di passi o di tempo, oppure valuta una singola chiamata, dalla riga di comando.
 
 Canonico: https://lagune.ai/it-IT/docs/hooks/agent

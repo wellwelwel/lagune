@@ -1,5 +1,7 @@
 # Hook agent : détecter les boucles d'agent sans limite
 
+> Cette page n'est plus à jour par rapport à sa version anglaise. [Lire la version originale](https://lagune.ai/docs/hooks/agent).
+
 > Analysez une base de code à la recherche d'appels d'agent ou de LLM sans limite d'étapes ni de temps, ou évaluez un seul appel, en ligne de commande.
 
 Canonique: https://lagune.ai/fr-FR/docs/hooks/agent

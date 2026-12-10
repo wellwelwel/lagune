@@ -1,5 +1,7 @@
 # interpreter フック：動的コード実行のシンクを指摘する
 
+> このページは英語版より古くなっています。[原文を読む](https://lagune.ai/docs/hooks/interpreter)。
+
 > コマンドラインから、さまざまな言語の動的コード実行のシンクをコードベース全体でスキャンしたり、1 つのコードスニペットを判定したりできます。
 
 正規 URL: https://lagune.ai/ja-JP/docs/hooks/interpreter

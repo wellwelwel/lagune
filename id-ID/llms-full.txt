@@ -43,7 +43,7 @@ Suka **Lagune**? [Beri kami ⭐ di **GitHub**](https://github.com/wellwelwel/lag
 **Info**
 
 - Di balik layar, **Lagune** berjalan di **Node.js**, tetapi Anda bebas memakai bahasa apa pun.
-- Untuk menjalankannya sepenuhnya offline, instal **Lagune** di proyek Anda dengan `npm i -D lagune@0.21.0`.
+- Untuk menjalankannya sepenuhnya offline, instal **Lagune** di proyek Anda dengan `npm i -D lagune@0.22.0`.
 
 ## Kategori
 
@@ -395,7 +395,7 @@ Ketik `$` dan perintah dengan nama plugin di depannya, diikuti input Anda, misal
 Sandbox **Codex** tidak punya akses jaringan. Instal engine di proyek Anda dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Pertanyaan yang sering diajukan
@@ -414,7 +414,7 @@ Ketik $ dan perintah dengan nama plugin di depannya, diikuti input Anda, misalny
 
 ### Apakah Lagune berfungsi di dalam sandbox Codex?
 
-Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.21.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
+Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.22.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
 
 ---
 
@@ -915,7 +915,7 @@ Ketik perintah dengan namanya, misalnya `/lagune-charter`, atau dengan nama plug
 Sandbox **Muse Code** tidak bisa mengunduh engine. Instal engine di proyek Anda dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Pertanyaan yang sering diajukan
@@ -934,7 +934,7 @@ Ketik perintah dengan namanya, misalnya /lagune-charter, atau dengan nama plugin
 
 ### Apakah Lagune berfungsi di dalam sandbox Muse Code?
 
-Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.21.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
+Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.22.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 Untuk memperbarui **Lagune**, instal rilis baru di atas rilis lama, dengan menambahkan `-g` jika Anda menginstalnya di semua proyek Anda:
 
 ```bash
-opencode plugin lagune@0.21.0 --force
+opencode plugin lagune@0.22.0 --force
 ```
 
 ## Perintah
@@ -1016,7 +1016,7 @@ Di OpenCode 2.x, jalankan opencode plugin add lagune. Di OpenCode 1.x, jalankan 
 
 ### Bagaimana cara memperbarui Lagune di OpenCode?
 
-Di OpenCode 2.x, jalankan opencode plugin update lagune, lalu opencode reload. Di OpenCode 1.x, jalankan opencode plugin lagune@0.21.0 --force.
+Di OpenCode 2.x, jalankan opencode plugin update lagune, lalu opencode reload. Di OpenCode 1.x, jalankan opencode plugin lagune@0.22.0 --force.
 
 ### Bagaimana cara menjalankan perintah Lagune di OpenCode?
 
@@ -1232,7 +1232,7 @@ Jalankan `gh skill update --all` dan baca seluruh output-nya, alihkan dulu ke fi
 Di sandbox tanpa akses jaringan, perintah tidak bisa mengunduh engine. Instal engine di proyek Anda dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan:
 
 ```bash
-npm i -D lagune@0.21.0
+npm i -D lagune@0.22.0
 ```
 
 ## Pertanyaan yang sering diajukan
@@ -2362,6 +2362,8 @@ Saat repositori itu bukan milik Anda sehingga tidak bisa langsung dipercaya, kar
 
 # Hook agent: deteksi loop agen tanpa batas
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/agent).
+
 > Pindai basis kode untuk menemukan panggilan agen dan LLM tanpa batas langkah atau waktu, atau nilai satu panggilan, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/agent
@@ -2853,6 +2855,8 @@ Terraform/HCL (.tf, .tf.json, .hcl), Dockerfile, serta YAML workflow dan action 
 
 # Hook interpreter: tandai sink eksekusi kode dinamis
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/interpreter).
+
 > Pindai basis kode untuk menemukan sink eksekusi kode dinamis di berbagai bahasa, atau nilai satu potongan kode, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/interpreter
@@ -2960,6 +2964,8 @@ Hook ini membaca bahasa yang ada di tabel bahasa yang didukung, dikenali dari ek
 ---
 
 # Hook jwt: deteksi verifikasi JWT tanpa algoritma yang dikunci
+
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/jwt).
 
 > Pindai basis kode untuk menemukan verifikasi JWT tanpa algoritma yang dikunci, atau nilai satu panggilan, langsung dari command line.
 
@@ -3800,7 +3806,7 @@ Jadwalkan **Lagune** untuk mengaudit proyek Anda secara mandiri, entah hanya mel
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.21.0
+    - wellwelwel/lagune@v0.22.0
   network:
     allowed:
       - defaults

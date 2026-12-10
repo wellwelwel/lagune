@@ -1,11 +1,13 @@
 # interpreter हुक: डायनैमिक कोड एक्ज़ीक्यूशन सिंक पकड़ें
 
+> यह पेज अपने अंग्रेज़ी संस्करण से पुराना है। [मूल संस्करण पढ़ें](https://lagune.ai/docs/hooks/interpreter)।
+
 > कमांड लाइन से कोडबेस को स्कैन करके कई भाषाओं में डायनैमिक कोड एक्ज़ीक्यूशन सिंक पकड़ें, या कोड के एक टुकड़े को स्कोर दें।
 
 कैनोनिकल: https://lagune.ai/hi-IN/docs/hooks/interpreter
 भाषा: hi-IN
 मूल: https://lagune.ai/docs/hooks/interpreter
-आख़िरी अपडेट: 2026-11-06
+आख़िरी अपडेट: 2026-11-25
 
 `interpreter` हुक **डायनैमिक कोड एक्ज़ीक्यूशन सिंक** पकड़ता है: ऐसी बनावटें जो डेटा को चलने वाले कोड में बदल देती हैं या उसे शेल को सौंप देती हैं, `eval` से लेकर नेटिव डीसीरियलाइज़ेशन तक। यह भाषा को समझता है और हर फ़ाइल को उसकी अपनी भाषा के नियमों से पढ़ता है। यही [`interpreter` विशेषज्ञता](https://lagune.ai/hi-IN/docs/catalog) के पीछे का नियतात्मक इंजन है, जिसे आप खुद **scan** या **check** मोड में चला सकते हैं।
 
@@ -34,19 +36,19 @@ npx lagune read interpreter --lang python --pattern 'json.loads(x)' # => safe
 
 ## फ़ैसला कैसे पढ़ें
 
-| फ़ैसला    | मतलब                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------- |
+| फ़ैसला      | मतलब                                                                           |
+| --------- | ------------------------------------------------------------------------------ |
 | `careful` | कोड के इस टुकड़े में उसकी भाषा का एक डायनैमिक एक्ज़ीक्यूशन सिंक है। इसे चलाकर नहीं, पढ़कर जाँचें। |
-| `safe`    | दी गई भाषा के लिए कोई डायनैमिक एक्ज़ीक्यूशन सिंक नहीं मिला।                                       |
+| `safe`    | दी गई भाषा के लिए कोई डायनैमिक एक्ज़ीक्यूशन सिंक नहीं मिला।                            |
 
 ### CLI विकल्प
 
-| विकल्प      | मान              | विवरण                                                                                                       |
-| ----------- | ---------------- | ----------------------------------------------------------------------------------------------------------- |
-| `--pattern` | कोड का एक टुकड़ा | कोड का एक टुकड़ा जाँचें। कई टुकड़े जाँचने के लिए इसे दोहराएँ, हर लाइन पर एक फ़ैसला मिलेगा।                  |
-| `--lang`    | एक भाषा          | `--pattern` के साथ ज़रूरी: javascript, python, php, ruby, java, kotlin, go, rust, c, cpp, csharp में से एक। |
-| `--dir`     | एक डायरेक्टरी    | स्कैन को एक डायरेक्टरी तक सीमित करें। इसे दोहराया जा सकता है और `--file` के साथ जोड़ा जा सकता है।           |
-| `--file`    | एक फ़ाइल         | स्कैन को एक फ़ाइल तक सीमित करें। इसे दोहराया जा सकता है और `--dir` के साथ जोड़ा जा सकता है।                 |
+| विकल्प       | मान            | विवरण                                                                                                 |
+| ----------- | -------------- | ----------------------------------------------------------------------------------------------------- |
+| `--pattern` | कोड का एक टुकड़ा | कोड का एक टुकड़ा जाँचें। कई टुकड़े जाँचने के लिए इसे दोहराएँ, हर लाइन पर एक फ़ैसला मिलेगा।                            |
+| `--lang`    | एक भाषा        | `--pattern` के साथ ज़रूरी: javascript, python, php, ruby, java, kotlin, go, rust, c, cpp, csharp में से एक। |
+| `--dir`     | एक डायरेक्टरी    | स्कैन को एक डायरेक्टरी तक सीमित करें। इसे दोहराया जा सकता है और `--file` के साथ जोड़ा जा सकता है।                |
+| `--file`    | एक फ़ाइल        | स्कैन को एक फ़ाइल तक सीमित करें। इसे दोहराया जा सकता है और `--dir` के साथ जोड़ा जा सकता है।                     |
 
 कोई विकल्प न देने पर यह पूरे प्रोजेक्ट को स्कैन करता है। `--pattern` के लिए `--lang` ज़रूरी है, और इसे `--dir` या `--file` के साथ नहीं जोड़ा जा सकता।
 
@@ -72,19 +74,19 @@ npx lagune write add --ignore test/fixtures --checker interpreter
 
 स्कैन इन भाषाओं को फ़ाइल एक्सटेंशन से पहचानकर पढ़ता है, और हर भाषा को उसके अपने डायनैमिक एक्ज़ीक्यूशन सिंक की सूची से जाँचता है।
 
-| #   | भाषा                        | एक्सटेंशन                                                                                                    | यह कौन-से सिंक पकड़ता है                                                                                                                                                                                      |
-| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **JavaScript / TypeScript** | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.astro`, `.vue`, `.svelte`, `.marko`, `.riot` | `eval()`, Function कंस्ट्रक्टर, स्ट्रिंग बॉडी वाला `setTimeout`/`setInterval`, `vm` मॉड्यूल, `child_process` exec, डायनैमिक `require()`, डायनैमिक `import()`                                                  |
-| 2   | **Python**                  | `.py`, `.pyi`                                                                                                | `eval`/`exec`, `__import__()`, `os.system`/`os.popen`, `subprocess` `shell=True`, `pickle.load`/`loads`, `yaml.load` (असुरक्षित)                                                                              |
-| 3   | **Ruby**                    | `.rb`                                                                                                        | eval परिवार (`instance_eval`/`class_eval`/`module_eval`/`eval`), `system`/`exec`, बैकटिक या `%x`, `Kernel#open` / `IO.popen`/`read`/`binread` / `Open3`, `Process.spawn`, `Marshal.load`                      |
-| 4   | **Go**                      | `.go`                                                                                                        | `exec.Command`/`exec.CommandContext`, `plugin.Open`                                                                                                                                                           |
+| #   | भाषा                        | एक्सटेंशन                                                                                                       | यह कौन-से सिंक पकड़ता है                                                                                                                                                                                     |
+| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **JavaScript / TypeScript** | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.astro`, `.vue`, `.svelte`, `.marko`, `.riot` | `eval()`, Function कंस्ट्रक्टर, स्ट्रिंग बॉडी वाला `setTimeout`/`setInterval`, `vm` मॉड्यूल, `child_process` exec, डायनैमिक `require()`, डायनैमिक `import()`                                                        |
+| 2   | **Python**                  | `.py`, `.pyi`                                                                                                | `eval`/`exec`, `__import__()`, `os.system`/`os.popen`, `subprocess` `shell=True`, `pickle.load`/`loads`, `yaml.load` (असुरक्षित)                                                                           |
+| 3   | **Ruby**                    | `.rb`                                                                                                        | eval परिवार (`instance_eval`/`class_eval`/`module_eval`/`eval`), `system`/`exec`, बैकटिक या `%x`, `Kernel#open` / `IO.popen`/`read`/`binread` / `Open3`, `Process.spawn`, `Marshal.load`                  |
+| 4   | **Go**                      | `.go`                                                                                                        | `exec.Command`/`exec.CommandContext`, `plugin.Open`                                                                                                                                                      |
 | 5   | **PHP**                     | `.php`                                                                                                       | `eval()`, स्ट्रिंग पर `assert()`, `create_function()`, शेल exec (`system`/`exec`/`shell_exec`/`passthru`/`popen`/`proc_open`), `call_user_func`/`call_user_func_array`, रनटाइम पाथ के साथ `include`/`require` |
-| 6   | **Rust**                    | `.rs`                                                                                                        | `Command::new`, `process::Command`                                                                                                                                                                            |
-| 7   | **Java**                    | `.java`                                                                                                      | `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                              |
-| 8   | **Kotlin**                  | `.kt`, `.kts`                                                                                                | JVM वाले सिंक: `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                               |
-| 9   | **C#**                      | `.cs`                                                                                                        | `Process.Start` / `new Process`, `BinaryFormatter`, `Assembly.Load`                                                                                                                                           |
-| 10  | **C**                       | `.c`, `.h`                                                                                                   | `system()`, `popen()`, `exec*` परिवार (`execl`, `execve`, `execvp`, …)                                                                                                                                        |
-| 11  | **C++**                     | `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.hxx`                                                                 | `system()`, `popen()`, `exec*` परिवार (`execl`, `execve`, `execvp`, …)                                                                                                                                        |
+| 6   | **Rust**                    | `.rs`                                                                                                        | `Command::new`, `process::Command`                                                                                                                                                                       |
+| 7   | **Java**                    | `.java`                                                                                                      | `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                         |
+| 8   | **Kotlin**                  | `.kt`, `.kts`                                                                                                | JVM वाले सिंक: `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                            |
+| 9   | **C#**                      | `.cs`                                                                                                        | `Process.Start` / `new Process`, `BinaryFormatter`, `Assembly.Load`                                                                                                                                      |
+| 10  | **C**                       | `.c`, `.h`                                                                                                   | `system()`, `popen()`, `exec*` परिवार (`execl`, `execve`, `execvp`, …)                                                                                                                                   |
+| 11  | **C++**                     | `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.hxx`                                                                 | `system()`, `popen()`, `exec*` परिवार (`execl`, `execve`, `execvp`, …)                                                                                                                                   |
 
 **पूरी कोशिश, पर हर मामला नहीं**
 
