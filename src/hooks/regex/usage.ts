@@ -45,7 +45,7 @@ const LITERAL_FORMS: readonly LiteralForm[] = [
   {
     languages: ['elixir'],
     static: /~r[/"{|]/,
-    dynamic: /~r[/"{|][^\n]{0,500}#\{\s{0,8}@?(\w{0,64})/g,
+    dynamic: /~r[/"{|][^\n~]{0,500}#\{\s{0,8}@?(\w{0,64})/g,
   },
   {
     languages: ['julia'],

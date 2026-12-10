@@ -194,6 +194,7 @@ describe('regex usage flags a regex built from a non-literal as dynamic', () => 
     expectDynamic('elixir', false, [
       '~r/[0-9]+/',
       'Regex.run(~r/[0-9]+/, input)',
+      '~r/[0-9]+/ <> ~s"#{name}"',
     ]);
   });
 
