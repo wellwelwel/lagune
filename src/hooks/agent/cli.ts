@@ -19,6 +19,7 @@ const OPTIONS = {
 const HEADINGS: ReportHeadings = {
   sentinel: 'no uncapped agent loops found\n',
   findings: 'Uncapped agent loops found:',
+  review: 'Agent loops to review manually:',
 };
 
 const LANGUAGE_LIST = SUPPORTED_LANGUAGES.join(', ');
