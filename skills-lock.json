@@ -1,61 +1,69 @@
 {
-  "version": 1,
   "skills": {
     "blind-review": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "68c9a1c5a786ba70fc38119241954c26bd4f79f19b15c8e34ca1e3ef23680790",
+      "installMode": "copy",
       "skillPath": "skills/development/blind-review/SKILL.md",
-      "computedHash": "ca4e97c6bad42120dc37b72ea6727000e86609cb0d297fec9f30dbc388506c2b",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     },
     "cdp": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "4281da7aa21dd8e666df025053248810dc791e387787db5b5322ef2ff2be6e3d",
+      "installMode": "copy",
       "skillPath": "skills/frontend/cdp/SKILL.md",
-      "computedHash": "32e59c05d49c93972ac0644a03197561123aac4da49f2901163741fcd615cf3b",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     },
     "engineering": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "e6044c9bdb37bad54cefd2e68b88e5b2f459a4c9ce609cc940fadf3074a9e0ad",
+      "installMode": "copy",
       "skillPath": "skills/development/engineering/SKILL.md",
-      "computedHash": "40e2899cca3a264be9706ee5f5e71ac99d5abd8d3e8721c1ba16e0b6907e8604",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     },
     "ingest": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "c7cfa922f7cfc47fb36dad340ad3b59c5a7602660efabbbcc4b166d22d04d980",
+      "installMode": "copy",
       "skillPath": "skills/development/ingest/SKILL.md",
-      "computedHash": "023b856c85e9011fb67d48e5a79fe95e212944604288eea17545bf75e43054f4",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     },
     "refine": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "e9159c3beffe3139697912dc9562860f4738fd5996c68ff7fea2f78dd26950e3",
+      "installMode": "copy",
       "skillPath": "skills/development/refine/SKILL.md",
-      "computedHash": "d5197a7c2dec680a3d939b414ac160a32500271bef38f53c6e84360ae61ab55a",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     },
     "testing": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "1f2339da8d640da04502f28313be40b3e394909c290b93bc46b179889850fb50",
+      "installMode": "copy",
       "skillPath": "skills/development/testing/SKILL.md",
-      "computedHash": "fedab54bc835e4b1a3f7fc2ce91fae053adf946f2ec6360bbd065e45eac744aa",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     },
     "ui": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "b3db4b11b0c89a10de9a29ed972addec08a6783985bcdcd6f9920d3ef1ec28a9",
+      "installMode": "copy",
       "skillPath": "skills/frontend/ui/SKILL.md",
-      "computedHash": "e3a6b5afdba06aae2e4e7b3018f6052c8b706925658e550e76e999d528ab2294",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     },
     "writer": {
-      "source": "wellwelwel/skills",
-      "sourceType": "github",
+      "commit": "ddc852e8423316ad971137b937d3c56e063f75ee",
+      "computedHash": "d182ec93ce2df0d82cf9f3a45f3f84f5b9d94958d93d7451d3e018fb3df628e1",
+      "installMode": "copy",
       "skillPath": "skills/texts/writer/SKILL.md",
-      "computedHash": "9c145f6b619de88503d1505a322aa7a981ed4e241eca2601e1994bbc6092ab7e",
-      "installMode": "copy"
+      "source": "wellwelwel/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
