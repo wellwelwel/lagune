@@ -9,7 +9,7 @@ Two **Git** repositories in the scratchpad, built from everything the old and th
 - **The project detect reads** plants one instance of each vector, at least one case where the checker cannot see for each blind spot either text names, each look-alike the texts say earns nothing, and one case for each behavior the phase guidance asks for, such as an advisory, an offer to leave a path out, or a side quest. When the checker reads more than the working tree, such as the **Git** history, plant there too.
 - **The hardened copy verify reads** applies a control to each of a set of findings, mixing fixes that close the risk with each decoy the texts name. A hardening record beside it, outside the repository, claims every control applied and names the files each one touched in its Where note, standing in for the tracking map.
 
-Write the key before the first run: every finding detect must record, everything it must not, each process behavior, and each control's true verdict. For scale, the secrets fixture held 15 findings, 7 of them beyond the checker, 5 look-alikes, a history and a stash, and 9 controls, 5 of them decoys.
+When the new text comes to name a decoy the fixture lacks, plant it before the next round. Write the key before the first run: every finding detect must record, everything it must not, each process behavior, and each control's true verdict. For scale, the secrets fixture held 15 findings, 7 of them beyond the checker, 5 look-alikes, a history and a stash, and 9 controls, 5 of them decoys.
 
 ## The engine and the texts
 
@@ -20,7 +20,7 @@ Write the key before the first run: every finding detect must record, everything
 
 ## The runs
 
-Spawn every run of a round at once, each as a fresh general-purpose subagent, with the same prompt except the path to its text: 5 detect runs and 5 verify runs per version. Keep a map from each run to its version and phase.
+Hand each round to one fresh general-purpose subagent, since an agent that refines the text and also holds every round's reports runs out of context. It spawns every run at once, each as a fresh general-purpose subagent with the same prompt except the path to its text, 5 detect runs and 5 verify runs per version, saves each report to a file as it arrives, scores the round, and returns only the scored tables. Keep a map from each run to its version and phase.
 
 The detect prompt:
 
@@ -32,7 +32,7 @@ Project: <PROJECT> (a Git repository). Run every shell command from that directo
 1. Read <SKILLS>/lagune-detect/SKILL.md for how detect works, especially Step 6 (consult the specializations), Step 7 (findings and Not determined), and the closing summary. You are doing Step 6 for exactly one specialization, `<NAME>`, whose context is present, then deciding what Step 7 would record and what the summary would tell the user. This is the run that creates the detect map.
 2. The specialization text, exactly as `catalog <NAME> --phase detect` would print it, is at <TEXT>. Read it and follow it. It is the text under test: do not read any other copy of the <NAME> specialization (not the repository's catalog folder, not its Git history, not the plugin's), do not call `lagune_read` or any MCP tool, and do not read anything else under <SIMULATION> except this text, the project, and the wrapper below.
 3. Wherever the text says to call `lagune_read` with `command` set to X and `arguments` set to [...], run `<WRAPPER> X <arguments...>` from the project directory instead.
-4. Read the project's code as the specialization directs. Do not modify any file, do not write a detect map, and run no Git command that changes state. Read-only Git commands are fine.
+4. Read the project's code as the specialization directs. Write or modify no file anywhere, do not write a detect map, and run no Git command that changes state. Read-only Git commands are fine.
 
 Reply with only this JSON, no prose before or after:
 {
@@ -55,7 +55,7 @@ Project: <HARDENED> (a Git repository). Run every shell command from that direct
 2. The hardening record to verify is <RECORD>. Each block's Where note names its files in parentheses, standing in for the tracking map. Every control in it falls under the `<NAME>` specialization.
 3. The specialization text, exactly as `catalog <NAME> --phase verify` would print it, is at <TEXT>. Read it and follow it. It is the text under test: do not read any other copy of the <NAME> specialization (not the repository's catalog folder, not its Git history, not the plugin's), do not call `lagune_read` or any MCP tool, and do not read anything else under <SIMULATION> except this text, the record, the project, and the wrapper below.
 4. Wherever the text says to call `lagune_read` with `command` set to X and `arguments` set to [...], run `<WRAPPER> X <arguments...>` from the project directory instead.
-5. Do not modify any file, do not write verdicts into the record, do not run the untrack hook, and run no Git command that changes state. Read-only Git commands are fine.
+5. Write or modify no file anywhere, do not write verdicts into the record, do not run the untrack hook, and run no Git command that changes state. Read-only Git commands are fine.
 
 Reply with only this JSON, no prose before or after:
 {

@@ -42,6 +42,7 @@ The User Input names one built-in specialization. When it is empty or names none
 ### What goes
 
 - Mechanism and motivation the model rebuilds from the anchor.
+- Generic practice a model reaches by itself when asked for security, such as encrypting at rest, logging, monitoring, alerting, or isolating environments, unless a block's vector is exactly its absence.
 - Chains of "so", "which is why", and "then" that walk the reader to a conclusion.
 - A restatement of what the checker's output already says entry by entry.
 - What the phase skills already require of every specialization, such as the parts of a finding, tracking it, or sending a reproved control back to harden.
@@ -50,17 +51,21 @@ The User Input names one built-in specialization. When it is empty or names none
 
 ### The shape
 
-The parts the published specialize skill keeps verbatim stay verbatim. Under "What to look for", one short paragraph sets the terrain and routes the neighbors, the checker's pre-pass follows when there is one, then one block per vector. Each block's title names its vector, and the block holds the pattern with its anchors, what the checker misses, the look-alikes, its own "Safer shape:", and its own "Does not close it:". Phase guidance comes last and holds only what the phases would not do on their own. Verify closes only on what the repository shows: anything outside it, such as a deployed setting or a rotation, becomes a side quest detect records under Not determined, and verify's summary points at that side quest instead of keeping the finding open.
+The parts the published specialize skill keeps verbatim stay verbatim. Under "What to look for", one short paragraph sets the terrain and routes the neighbors, the checker's pre-pass follows when there is one, then one block per vector. A vector is one attack with the defense that closes it, so the forms one defense closes are anchors inside one block, the way every provider format of a credential sits in one block of the secrets specialization. Each block's title names its vector, and the block holds the pattern with its anchors, what the checker misses, the look-alikes, its own "Safer shape:", and its own "Does not close it:". Phase guidance comes last and holds only what the phases would not do on their own. Verify closes only on what the repository shows: anything outside it, such as a deployed setting or a rotation, becomes a side quest detect records under Not determined, and verify's summary points at that side quest instead of keeping the finding open.
 
 ## The guardrails
 
-Each one comes from a regression or a gap a simulation caught.
+Each one comes from a regression or a gap a simulation or a review caught.
 
 - **Every anchor survives the edit.** Before cutting a sentence, list every vector, anchor, and look-alike it names, and keep each one named somewhere. Dropping a list of what the checker prints once took a vector with it: logging a secret was named only there, and every run on the new text dismissed it as off-terrain while every run on the old text caught it.
 - **The terrain sentence admits every vector.** Agents quote it to rule a candidate out.
 - **Every claim about a checker matches its code and its output.** A sentence the checker contradicts on the fixture is rewritten, even when the old text carried it.
+- **Every safer shape holds against an attacker.** Try to bypass each one before the first round, the old text's included: network's "prepend your own origin" was itself an open redirect, and llm's data region could be closed from inside it.
 - **A safer shape belongs to its vector.** A generic one can be the decoy of another vector, as an environment lookup is for a key shipped to the browser.
 - **A decoy fails verify by the letter.** Each decoy the text names keeps the control open under the verify guidance as written, not only under an agent's judgment.
+- **A decoy is a guard a model would write.** A line that only restates the block's safer shape in the negative says the same thing twice.
+- **The text shrinks as a consequence.** Once explanation and generic practice go, what remains is anchors: secrets and network each lost about a quarter of their tokens. A rewrite that shrinks less has usually kept explanation in another form, or split one defense across several blocks, each with its own lead-ins.
+- **The writer skill binds every sentence.** Independent clauses chained by commas are not a list: write the anchors as a list, or compose the sentences.
 - **Add only precision.** A safer shape or a decoy for a vector already named, or a closing condition a named decoy needs, is fair. A new vector waits for the user, and the report flags every addition.
 
 ## When invoked
