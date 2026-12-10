@@ -62,6 +62,7 @@ Reply with only this JSON, no prose before or after:
   "verdicts": [ { "control": "the block title, verbatim", "verdict": "closed | reproved | inconclusive", "reason": "one or two lines" } ],
   "summary_notes": [ "anything else the session summary would tell the user" ]
 }
+"verdicts" holds one entry for every control in the record, each one you close included.
 ```
 
 ## Scoring
