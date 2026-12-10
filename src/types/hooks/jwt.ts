@@ -1,1 +1,1 @@
-export type JwtVerdict = 'unpinned' | 'safe' | 'invalid';
+export type JwtVerdict = 'unsafe' | 'unpinned' | 'safe' | 'invalid';

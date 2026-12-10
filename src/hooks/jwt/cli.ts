@@ -17,8 +17,9 @@ const OPTIONS = {
 } as const;
 
 const HEADINGS: ReportHeadings = {
-  sentinel: 'no unpinned JWT verification found\n',
-  findings: 'Unpinned JWT verification found:',
+  sentinel: 'no unsafe or unpinned JWT verification found\n',
+  findings: 'Unsafe JWT verification found:',
+  review: 'JWT verification to review manually:',
 };
 
 const LANGUAGE_LIST = SUPPORTED_LANGUAGES.join(', ');
@@ -34,7 +35,7 @@ const runCheck = (snippets: string[], lang: string | undefined): HookResult => {
 
   return {
     output: verdicts.join('\n') + '\n',
-    hasFinding: verdicts.includes('unpinned'),
+    hasFinding: verdicts.includes('unsafe'),
   };
 };
 

@@ -17,12 +17,12 @@ const VERIFY_CALL: Partial<Record<LanguageId, RegExp>> = {
 
 /** A bare `algorithms=` (even a variable list we cannot inspect) counts as a pin, so it is not flagged as unpinned */
 const PIN_PRESENT: Partial<Record<LanguageId, RegExp>> = {
-  python: /\balgorithms\s{0,5}=/i,
+  python: /\balgorithms["']?\s{0,5}[=:]/i,
 };
 
 const PIN_OPTION: Partial<Record<LanguageId, RegExp>> = {
   javascript: /\balgorithms\s{0,16}:\s{0,16}\[([^\]]{0,400})\]/i,
-  python: /algorithms\s{0,5}=\s{0,5}\[([^\]]{0,200})\]/i,
+  python: /algorithms["']?\s{0,5}[=:]\s{0,5}\[([^\]]{0,200})\]/i,
   go: /WithValidMethods\s{0,4}\(\s{0,4}\[\]string\s{0,4}\{([^}]{0,200})\}/i,
   java: /(?:(?:Set|List|Arrays)\.(?:of|asList)|JWSVerificationKeySelector\s{0,4}(?:<[^>]{0,60}>)?)\s{0,4}\(\s{0,4}((?:JWSAlgorithm\.[A-Za-z0-9]{2,8}\s{0,3},?\s{0,3}){1,8})/i,
   php: /(?:new\s{1,4}Key\s{0,4}\([^,)]{1,80},|,\s{0,4}\[)\s{0,4}(['"][^\]\)]{0,120}['"])/i,

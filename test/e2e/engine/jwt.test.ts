@@ -2,7 +2,7 @@ import { describe, it, strict } from 'poku';
 import { newWorkspace, runEngine } from './__utils__.js';
 
 await describe('the jwt hook runs through the engine', async () => {
-  await it('scores pinned and unpinned verify calls', async () => {
+  await it('fails the run only on an unsafe verify, never on an unpinned one', async () => {
     const workspace = await newWorkspace();
 
     const unpinned = await runEngine(workspace, [
@@ -14,7 +14,7 @@ await describe('the jwt hook runs through the engine', async () => {
       'jwt.verify(token, secret)',
     ]);
     strict.strictEqual(unpinned.stdout.trim(), 'unpinned');
-    strict.strictEqual(unpinned.code, 1);
+    strict.strictEqual(unpinned.code, 0);
 
     const safe = await runEngine(workspace, [
       'read',
@@ -35,7 +35,7 @@ await describe('the jwt hook runs through the engine', async () => {
       '-p',
       'jwt.decode(token, key, options={"verify_signature": False})',
     ]);
-    strict.strictEqual(python.stdout.trim(), 'unpinned');
+    strict.strictEqual(python.stdout.trim(), 'unsafe');
     strict.strictEqual(python.code, 1);
   });
 });
