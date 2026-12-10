@@ -14,6 +14,13 @@ describe('extractSources is gated to each language', () => {
     );
   });
 
+  it('keeps a JavaScript literal whose character class holds a slash', () => {
+    strict.deepStrictEqual(
+      extractSources('const re = /^(a+)+(?:[/?#]|$)/i;', 'javascript'),
+      ['^(a+)+(?:[/?#]|$)']
+    );
+  });
+
   it('keeps an arrow-body regex literal', () => {
     strict.deepStrictEqual(
       extractSources('const f = () => /(a+)+$/;', 'javascript'),

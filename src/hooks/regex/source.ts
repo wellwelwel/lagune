@@ -78,8 +78,14 @@ const opensJavaScriptRegex = (text: string, slash: number): boolean => {
   return index < 0 || JAVASCRIPT_REGEX_OPENERS.has(text[index]);
 };
 
-/** Where the slash-delimited literal opened at `open` closes on its own line, or -1 */
-export const slashLiteralEnd = (text: string, open: number): number => {
+/** Where the slash-delimited literal opened at `open` closes on its own line, or -1. Only JavaScript lets a character class hold an unescaped slash */
+export const slashLiteralEnd = (
+  text: string,
+  open: number,
+  readsClasses = false
+): number => {
+  let inClass = false;
+
   for (let index = open + 1; index < text.length; index += 1) {
     const char = text[index];
 
@@ -88,8 +94,9 @@ export const slashLiteralEnd = (text: string, open: number): number => {
       continue;
     }
 
-    if (char === '/') return index;
+    if (char === '/' && !inClass) return index;
     if (char === '\n') return -1;
+    if (readsClasses && (char === '[' || char === ']')) inClass = char === '[';
   }
 
   return -1;
@@ -198,7 +205,7 @@ export const slashAt = (
   if (language === 'javascript' && !opensJavaScriptRegex(text, open))
     return null;
 
-  const end = slashLiteralEnd(text, open);
+  const end = slashLiteralEnd(text, open, language === 'javascript');
 
   if (end === -1) return null;
 
