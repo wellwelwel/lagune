@@ -10,68 +10,105 @@
 
 ## What to look for
 
-The application accepts a **token or assertion** from an external party (an OAuth/OIDC provider, a SAML identity provider, a JWT signer, a QR-driven companion app) and grants a session on it. Detect finds the verification call and the session issued on its result. That session is only as safe as the verification: the application must confirm the token is authentic (signed by the expected issuer with a real algorithm), is meant for this application (the right audience), is current (not expired or replayed), and arrived through a flow an attacker cannot redirect or forge. Skip any one and the proof is forgeable, so an attacker mints or replays a token and logs in as anyone. The blocks below are the proofs an application receives and the ways each is accepted without being verified.
+This terrain is a **proof of identity the application accepts**: a JWT it verifies, its own or another service's, an OAuth or OIDC flow it runs as a client or serves as a provider, with the tokens that flow returns, a SAML assertion, and a login or action one device approves for another, such as by a QR code or a push. The session issued on a verified proof, the authorization that follows, and account recovery are `access-control`, throttling guesses at the application's own credentials is `credential-endpoint`, a redirect after login is `network`, the XML parser under a SAML message is `xml`, and a signing secret written as a literal is also `secrets`.
 
-### JWT validation
+### Deterministic pre-pass
 
-A JSON Web Token carries claims and a signature, trustworthy only when the signature is verified with the **right key and the right algorithm** and the claims are checked. The failures all let an attacker supply a token the application accepts as genuine:
+Run the jwt hook first: call `lagune_read` with `command` set to `jwt` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It reads each file by its language's JWT library, for `javascript` (TypeScript included), `python`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`, and `csharp`, judges only the algorithm pin, and names each file once, with a line for each kind of call it holds. **Unsafe JWT verification found** is proof, and the hook exits non-zero: an allowlist that holds `none`, mixes an asymmetric algorithm with HMAC, or reads the token's own `alg`, or signature checking switched off. **JWT verification to review manually** holds leads: a verify call with no allowlist, in the call or in an options name the file declares and the call passes. A lead is a finding only once the release the lockfile resolves lets the token's `alg` choose for the key the call passes. **jsonwebtoken** and **jose** tie the algorithm to the key, and **PyJWT** 2 and later refuse to verify without a list, but **jsonwebtoken** before 9 accepts `none` when the key is empty. A Go `keyFunc` that checks `token.Method` pins the algorithm. To score one call, set `arguments` to `["--lang", "<LANGUAGE>", "--pattern", "<CALL>"]`: it prints `unsafe`, `unpinned`, `safe`, or `invalid` for a snippet with no verify call it knows, and exits non-zero only on `unsafe`.
 
-The algorithm-confusion case (the verifier reads `alg` from the token, with no pin) is decidable, so run the jwt hook first. It is language-aware (javascript, python, go, java, kotlin, php, ruby, rust, csharp), reading each file by its own JWT library, and its verdict is literal.
+### Algorithm or key the token picks
 
-Call `lagune_read` with `command` set to `jwt` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file.
+A verifier that lets the token's header choose accepts `alg: none`, and an `RS256` token re-signed as `HS256` with the server's public key as the HMAC secret. A key the header points at, through `jku`, `x5u`, or an embedded `jwk`, opens the same hole. Reading `kid` before verifying, to pick a key from a fixed set, is not a finding, while a `kid` that reaches a file path or a query is `path` or `sql`.
 
-Every line under **Unpinned JWT verification found** is a verify call that trusts the token's own `alg` header: it sets no algorithm allowlist (where the library needs one), accepts an unsafe one (`none`, or an asymmetric algorithm mixed with HMAC), or disables signature checking. Each is a confirmed exposure that exits non-zero. A clean run prints a single line. Score one call with `--pattern`, passing its language with `--lang`, in the `arguments` of the same call:
+Safer shape: pin the algorithm in code, one family per key, and take the key from configuration: a secret, or the issuer's key set fetched from its configured URL and matched by `kid`.
 
-| `arguments`                                                                     | Verdict    |
-| ------------------------------------------------------------------------------- | ---------- |
-| `["--lang", "javascript", "--pattern", "jwt.verify(token, secret)"]`            | `unpinned` |
-| `["--lang", "python", "--pattern", "jwt.decode(t, k, algorithms=[\"HS256\"])"]` | `safe`     |
+Does not close it: rejecting `none` while the header still picks among the rest, an allowlist mixing an asymmetric algorithm with HMAC, or a vetted library whose verify call names no algorithm where it needs one.
 
-The hook decides only the pin. The claim, key, and flow checks below stay yours.
+### Token read without a verified signature
 
-- **`alg: none`:** the token declares no signature, and a library that honors the header accepts an unsigned token as valid. An attacker drops the signature, edits the claims, and is admitted.
-- **Algorithm confusion (`RS256` to `HS256`):** the verifier picks the algorithm from the token's own header, so an attacker changes a token signed with RSA (`RS256`) to claim `HS256` and signs it with the server's **public** key as the HMAC secret. Because the public key is public, the forged signature verifies. The token's header must never decide the algorithm.
-- **Signature not verified at all:** the code decodes the token and reads its claims without verifying the signature, treating a base64 payload anyone can edit as authenticated state.
-- **Missing claim checks:** even a correctly signed token must be the right one. No `exp` check never expires, no `iss` check accepts a token from any signer, no `aud` check accepts a token minted for a different application (service A replayed at service B), and no `nbf`/`iat` sanity lets a stale or future-dated token through.
-- **Weak or shared secret:** an `HS256` token signed with a short, guessable, or hardcoded secret is forgeable by anyone who recovers it, and a secret shared across services lets one service mint tokens another trusts.
+The code reads claims from a token it never verified. The checker flags verification switched off, such as PyJWT's `verify_signature: False` or Go's `ParseUnverified`, but never sees a token decoded with no verify call: **jsonwebtoken**'s `jwt.decode`, **jose**'s `decodeJwt`, or a payload base64-decoded by hand. A browser decoding its own token for display, while the server verifies it, is not a finding.
 
-Safer shape: pin the accepted algorithm in the code, never read it from the token header, and reject any token whose `alg` is not the expected one (and reject `none` outright). Verify the signature against the issuer's published key (the JWKS, matched by `kid`) for asymmetric tokens, and use a long, random, per-service secret for symmetric ones. After the signature passes, validate every claim that bounds the token: `iss` is the expected issuer, `aud` is this application, `exp` is in the future and `nbf`/`iat` are sane, and the subject and scopes are what the operation requires. Keep token lifetimes short, and prefer a vetted library configured strictly over hand-rolled verification.
+Safer shape: verify the signature before reading any claim, and act only on what the verify call returns.
 
-Does not close it: reaching for a vetted JWT library. Every failure above is reachable inside a maintained one, because the library follows the configuration it is handed: a verify call with no algorithm list still takes `alg` from the token, and a signature that checks out still admits a token minted for a different audience. The audit question is the call's arguments, never the dependency's name.
+### Claims left unchecked
 
-### OAuth 2.0 and OpenID Connect flow integrity
+A verify call that names no expected `iss` or `aud`, or skips `exp`, `nbf`, or `iat`, accepts a token from any signer the key trusts, one minted for another service and replayed here, or one expired, future-dated, or stale. The checker reads no claim.
 
-OAuth/OIDC delegates authentication to a provider through a sequence of browser redirects, and the integrity of that sequence is the security. The breakages:
+Safer shape: the verify call names the expected `iss` and `aud` and checks `exp`, `nbf`, and `iat`, and the operation checks the subject and scopes it requires.
 
-- **No `state`, so CSRF on the callback:** without an unguessable `state` value bound to the user's session and checked on return, an attacker initiates a flow, captures their own authorization code, and tricks the victim's browser into completing it, linking the attacker's identity to the victim's session (or the reverse, session fixation onto the victim). `state` is the CSRF token of the OAuth flow.
-- **Unvalidated `redirect_uri`:** the provider sends the code or token to the `redirect_uri`, so if the application or the provider accepts a loosely matched one (a substring, a wildcard, an open redirect on the registered host, a path the attacker controls), the code or token is delivered to the attacker. The redirect target must match a pre-registered exact value.
-- **Authorization code interception without PKCE:** a public client (a mobile or single-page app) that exchanges a code with no PKCE lets an attacker who intercepts the code redeem it. PKCE binds the code to the client that started the flow.
-- **Implicit flow and tokens in the URL:** the legacy implicit flow returns the access token in the redirect fragment, where it leaks through history, referers, and logs.
-- **Accepting an ID token or `userinfo` without validation:** an OIDC ID token is a JWT and must be validated as one (see the JWT block), plus its `nonce` checked against the one sent. Trusting an unvalidated `access_token` as proof of identity, or reading the email from an ID token without verifying `aud`/`iss`/signature, lets a token from another client or a forged one authenticate the wrong user (the confused-deputy and token-substitution risks).
-- **Scope and consent creep:** requesting broad scopes, or treating a granted scope as an authorization decision the application should make itself, hands more than the feature needs.
+Does not close it: a pinned algorithm or a vetted library while the verify call names no expected `iss` and `aud`.
 
-Safer shape: use the authorization-code flow with PKCE for every client, never the implicit flow. Generate a random `state` bound to the session and reject a callback whose `state` does not match, and send and verify a `nonce` for OIDC. Register exact `redirect_uri` values and match them exactly, never by prefix or wildcard. Validate the ID token as a JWT (signature, `iss`, `aud`, `exp`, `nonce`) before trusting any claim, and use the `access_token` only to call APIs, never as proof of who the user is. Request the narrowest scopes, keep the client secret server-side, and make the application's own authorization decision rather than inferring it from a scope.
+### Weak or shared HMAC secret
 
-### SAML assertion validation
+An `HS256` secret that is short, guessable, or hardcoded is brute-forced offline from one captured token, and a secret several services share lets each mint tokens the others accept.
 
-SAML carries identity as a signed XML assertion. XML signatures are subtle, so the failures cluster around trusting an assertion the identity provider did not actually sign over the data the application reads:
+Safer shape: a random secret of at least 256 bits for each service, read from the environment or a secret store.
 
-- **Unsigned or partially signed assertion:** the application reads the subject from an assertion (or a response) whose signature it never verified, or verifies the response signature but consumes an unsigned inner assertion. An attacker forges or edits the identity.
-- **XML Signature Wrapping (XSW):** the attacker keeps a validly signed assertion but wraps or appends a second, forged assertion so the signature checker validates the original while the application reads the injected one. The verification and the consumption look at different elements.
-- **Signature confusion and weak validation:** accepting any signing certificate rather than the pinned identity-provider certificate, ignoring the canonicalization or transform tricks (including the XML-comment truncation bug that splits a username), or trusting an assertion signed by an unexpected key.
-- **Missing condition checks:** not enforcing `Conditions` (`NotBefore`/`NotOnOrAfter`), `AudienceRestriction` (the assertion is for this service provider), `Recipient`, and `InResponseTo`, so a stale, replayed, or wrong-audience assertion is accepted.
+Does not close it: an environment lookup that falls back to a literal.
 
-Safer shape: verify the XML signature against the **pre-configured identity-provider certificate** (pinned, not taken from the message), and ensure the element you validate is the exact element you consume, so wrapping cannot split them. Require the assertion (not only the response) to be signed, reject multiple or unexpected assertions, and enforce every condition: validity window, `AudienceRestriction` equals this service provider, `Recipient` matches the assertion-consumer URL, and `InResponseTo` ties back to a request you sent (with replay protection). Use a mature, maintained SAML library configured strictly rather than parsing XML by hand, and canonicalize defensively.
+### Callback without a bound `state`
 
-### Cross-device and QR-code login (QRLjacking)
+Login CSRF: unless the callback compares an unguessable `state` tied to the user's session, an attacker completes the flow in the victim's browser with their own code, linking the attacker's account to the victim's session or fixing the session onto the attacker's identity.
 
-A "scan to log in" or "approve on your phone" flow authenticates one device by an action on another, and the danger is that what gets approved is not bound to the user who approves it. In **QRLjacking**, the attacker lifts a login QR code that encodes a session they control and relays it to the victim through a phishing page. The victim scans it with their authenticated app, binding their account to the attacker's waiting session: account takeover. The same shape covers any out-of-band approval whose confirmation does not show, and bind to, exactly what is authorized.
+Safer shape: a random `state` stored in the session, compared on the callback, used once, and a callback with a missing or different one rejected.
 
-Safer shape: bind the cross-device login to context the attacker cannot relay transparently. On the approving device, show a clear description of the session being authorized, the requesting device, location, and a short matching code the user confirms, so a relayed QR is visibly wrong. Expire the QR or push challenge quickly, tie it to the originating device or browser session, require an explicit approve step rather than mere possession of the code, and reject a code presented far from where it was issued. Treat the approval like any sensitive action: it must describe the real operation and be bound to the actor, not just scanned.
+Does not close it: a `state` sent but never compared, checked only for presence or format, or a fixed value.
 
-**Boundary (not a risk to check code against).** Verifying the external proof only establishes **who** the user is. What happens next (the session issued, the per-object authorization, the recovery flow) is `access-control`: a perfectly validated token over a broken session or a missing ownership check is still exploitable. Rate-limiting the guessing of the application's own credentials is `credential-endpoint`.
+### Loosely matched `redirect_uri`
+
+The provider, or the application where it serves as one, sends the code or token to the `redirect_uri` it accepts, so a loose match delivers it to the attacker, and so does an open redirect on a registered host or a registered path the attacker controls.
+
+Safer shape: compare the whole `redirect_uri` exactly with a value registered for the client.
+
+Does not close it: a substring, prefix, suffix, wildcard, or regex match, or a check of the host alone.
+
+### Authorization response intercepted
+
+A public client, such as a mobile or single-page app, that redeems a code with no PKCE lets whoever intercepts the code redeem it, and the implicit flow (`response_type=token`) puts the access token in the URL fragment, where history, `Referer`, and logs keep it. A client secret shipped in a public client is public.
+
+Safer shape: the authorization-code flow with PKCE (`S256`) for every client, and the client secret only on a server.
+
+### Identity read from an unvalidated token
+
+Reading the user, such as their email, from an ID token the code never validated, or accepting an access token or the `userinfo` it unlocks as proof of who the user is, logs in whoever holds a token issued to another client: token substitution, the confused deputy. An access token the server redeemed in its own code exchange, then used to read the user's profile, is not a finding.
+
+Safer shape: validate the ID token as the JWT blocks above ask, with `aud` equal to this client's ID and any `nonce` the flow sent matched, and use an access token only to call the API it was issued for.
+
+### Scopes beyond the feature
+
+Requesting broad scopes for a sign-in, or treating a scope the user granted as the application's own authorization decision, hands over more than the feature needs.
+
+Safer shape: the narrowest scopes, and the authorization decision made by the application.
+
+### Assertion the signature does not cover
+
+The code reads the subject from an assertion no verified signature covers: an unsigned assertion, an unsigned assertion inside a signed response, or a forged one that XML Signature Wrapping (XSW) places around or beside the signed one, which a lookup such as `getElementsByTagName("Assertion")[0]` or `//Assertion` returns instead. An XML comment inside the `NameID` (`admin@example.com<!---->.evil.com`) leaves the signature valid and truncates the name for code that reads only its first text node.
+
+Safer shape: require a signature over the assertion itself, consume exactly the element it covers, reject a message holding more than one assertion, accept only the standard canonicalization and transforms, and read the `NameID`'s whole text, as a maintained SAML library does.
+
+### Signature checked with the wrong key
+
+The verifier trusts the certificate the message carries in its `KeyInfo`, any certificate, or a key other than the identity provider's.
+
+Safer shape: verify against the identity provider's certificate pinned in configuration.
+
+### Assertion conditions not enforced
+
+A stale, replayed, or misdirected assertion passes when the code skips `NotBefore` and `NotOnOrAfter`, `AudienceRestriction`, `Recipient`, or `InResponseTo`, or forgets the assertion IDs it already accepted.
+
+Safer shape: enforce the validity window, `AudienceRestriction` equal to this service provider, `Recipient` equal to the assertion consumer URL, and `InResponseTo` matching a request you sent, and reject an assertion ID already seen.
+
+Does not close it: a maintained library with any of these checks switched off in its options.
+
+### Cross-device approval (QRLjacking)
+
+A login or action one device approves for another, by scanning a QR code or answering a push, binds the approver's account to whichever session asked. In QRLjacking, the attacker relays the QR code of their own waiting session through a phishing page, and the victim's authenticated app logs the attacker in.
+
+Safer shape: the approving device names the operation, the requesting device, and its location, and asks for an explicit approval. A push asks for a matching code the requesting screen shows. The challenge expires quickly, is bound to the session that asked, and is refused when answered far from where it was issued.
+
+Does not close it: a short expiry or a single-use code alone, which a live relay outruns.
 
 ## How to act on the result
 
-- **In detect (detection):** each place the application accepts an external token or assertion and grants identity on it without fully verifying it (the failures above) is a finding. Describe in plain language what it is (a federated login that trusts a forgeable or replayable proof), why it matters (an attacker mints or replays a token and authenticates as any user), and the evidence (the verification function, the callback handler, the assertion consumer, the QR flow). It flows through detect's normal steps and is tracked like any other finding. Where the provider matches an OAuth or OIDC `redirect_uri`, also record a side quest under Not determined, finding or not, asking whether it registers only the exact values the application uses. Name the provider, never a finding's name, so the side quest outlives any finding.
-- **In verify (proof):** the control holds only when the code rejects a forged, swapped, or replayed proof, never merely when a genuine login works. Confirm each refusal: a token with `alg: none`, a public-key-as-HMAC `RS256`-to-`HS256` swap, an edited payload, a wrong `aud` or expired `exp`, an OAuth callback with a missing or mismatched `state` or a `redirect_uri` the application matches loosely, a SAML response with an unsigned, wrapped, or wrong-audience assertion, and a relayed QR or unbound cross-device approval. Where the provider matches the `redirect_uri`, its registration never keeps the finding open, not even as inconclusive, since it lies outside the repository. Instead, point the summary at detect's side quest, so the user never mistakes a closed finding for a provider proven to match exactly. If the risk is not closed, record it as such and point back to harden.
+- **In detect (detection):** each place the application grants identity on a proof it does not fully verify is a finding. Record each of these under Not determined as a side quest, finding or not, named by the provider or by what the secret signs, never by a finding's name: whether a provider that matches an OAuth or OIDC `redirect_uri` registers only the exact values the application uses, and whether the value deployed for each HMAC secret read from the environment or a secret store is long, random, and reused nowhere else.
+- **In verify (proof):** the control holds once the code carries its block's safer shape and none of its decoys, refusing each forged, swapped, or replayed proof the block names, never merely accepting a genuine login. Settle a checker lead only where it falls on a control in the record, since an entry on code no control covers is detect's to map. Where a provider matches the `redirect_uri` or a secret comes from the environment, neither the provider's registration nor the deployed value keeps a finding open, not even as inconclusive: point the summary at detect's side quest for each, so the user never mistakes a closed finding for a provider proven to match exactly or a secret proven strong.
