@@ -34,7 +34,7 @@ npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, algorithms=["HS256
   </TabItem>
 </Tabs>
 
-Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: current releases of jsonwebtoken, jose, and PyJWT take the algorithm from the key or require a list, and only older ones trust the token's own `alg`, so confirm the version the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
+Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: whether one is needed depends on what the resolved release does with the key the call passes: jsonwebtoken and jose tie the algorithm to the key, PyJWT 2 and later require a list, and jsonwebtoken before 9 accepts `none` when the key is empty, so confirm the release the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
 
 ## How to read the verdict
 

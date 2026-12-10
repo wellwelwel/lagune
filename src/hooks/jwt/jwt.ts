@@ -26,11 +26,15 @@ const DECLARATION =
 /** An argument passed by name, spread with `**` in Python or `...` in Go */
 const ARGUMENT_NAME = /^(?:\*\*\s{0,16})?([A-Za-z_$][\w$]{0,128})(?:\.\.\.)?$/;
 
+/** A Python allowlist held in a name, and the list a declaration assigns it */
+const LIST_NAME = /^([A-Za-z_]\w{0,128})$/;
+const LIST_LITERAL = /=\s{0,16}[([{]([^\])}]{0,200})/;
+
 const OPENERS = new Set(['(', '[', '{']);
 const CLOSERS = new Set([')', ']', '}']);
 
 const UNPINNED_DETAIL =
-  'JWT verification with no algorithms allowlist in the call or where its options are declared: confirm the library takes the algorithm from the key or requires a list (jsonwebtoken 9 and later, jose, PyJWT 2 and later), or pin the accepted algorithms';
+  'JWT verification with no algorithms allowlist in the call or where its options are declared: confirm what the resolved library release does with the key the call passes, or pin the accepted algorithms';
 const UNSAFE_DETAIL =
   "JWT algorithms allowlist is unsafe ('none', an asymmetric algorithm mixed with HMAC, or the token's own alg): pin a single algorithm family in code";
 const DISABLED_DETAIL =
@@ -52,18 +56,6 @@ const isUnsafeAllowlist = (body: string): boolean => {
 const windowFrom = (lines: readonly string[], index: number): string =>
   lines.slice(index, Math.min(lines.length, index + WINDOW)).join('\n');
 
-/** The allowlist a window pins: unsafe, sound, or none at all */
-const pinIn = (
-  window: string,
-  language: LanguageId
-): 'unsafe' | 'sound' | null => {
-  const match = pinOptionOf(language)?.exec(window) ?? null;
-
-  if (match !== null) return isUnsafeAllowlist(match[1]) ? 'unsafe' : 'sound';
-
-  return pinPresentOf(language)?.test(window) === true ? 'sound' : null;
-};
-
 const declarationsOf = (
   lines: readonly string[]
 ): ReadonlyMap<string, number[]> => {
@@ -79,6 +71,40 @@ const declarationsOf = (
   }
 
   return declarations;
+};
+
+/** The pin an allowlist written as an expression holds: unsafe when it reads the token's own `alg` or names a declared list that is unsafe */
+const expressionPin = (
+  value: string,
+  lines: readonly string[],
+  declarations: ReadonlyMap<string, number[]>
+): 'unsafe' | 'sound' => {
+  if (TOKEN_ALGORITHM.test(value)) return 'unsafe';
+
+  const name = LIST_NAME.exec(value)?.[1];
+  const lists = (name === undefined ? [] : (declarations.get(name) ?? []))
+    .map((index) => LIST_LITERAL.exec(windowFrom(lines, index))?.[1])
+    .filter((list) => list !== undefined);
+
+  return lists.some(isUnsafeAllowlist) ? 'unsafe' : 'sound';
+};
+
+/** The allowlist a window pins: unsafe, sound, or none at all */
+const pinIn = (
+  window: string,
+  language: LanguageId,
+  lines: readonly string[],
+  declarations: ReadonlyMap<string, number[]>
+): 'unsafe' | 'sound' | null => {
+  const match = pinOptionOf(language)?.exec(window) ?? null;
+
+  if (match !== null) return isUnsafeAllowlist(match[1]) ? 'unsafe' : 'sound';
+
+  const present = pinPresentOf(language)?.exec(window) ?? null;
+
+  return present === null
+    ? null
+    : expressionPin(present[1].trim(), lines, declarations);
 };
 
 /** The arguments of the first call the window opens, split at its own commas, or none when the call does not close inside the window */
@@ -110,18 +136,20 @@ const argumentsOf = (window: string, call: RegExp): string[] => {
 /** The pin where the file declares an options name the call passes, past the token itself */
 const declaredPin = (
   lines: readonly string[],
+  declarations: ReadonlyMap<string, number[]>,
   window: string,
   call: RegExp,
   language: LanguageId
 ): 'unsafe' | 'sound' | null => {
-  const declarations = declarationsOf(lines);
   const names = argumentsOf(window, call)
     .slice(1)
     .map((argument) => ARGUMENT_NAME.exec(argument)?.[1])
     .filter((name) => name !== undefined);
   const pins = names
     .flatMap((name) => declarations.get(name) ?? [])
-    .map((index) => pinIn(windowFrom(lines, index), language))
+    .map((index) =>
+      pinIn(windowFrom(lines, index), language, lines, declarations)
+    )
     .filter((pin) => pin !== null);
 
   if (pins.includes('unsafe')) return 'unsafe';
@@ -131,6 +159,7 @@ const declaredPin = (
 
 const verdictOf = (
   lines: readonly string[],
+  declarations: ReadonlyMap<string, number[]>,
   index: number,
   language: LanguageId,
   call: RegExp,
@@ -141,7 +170,8 @@ const verdictOf = (
   if (disable !== null && disable.test(window)) return 'unsafe';
 
   const pin =
-    pinIn(window, language) ?? declaredPin(lines, window, call, language);
+    pinIn(window, language, lines, declarations) ??
+    declaredPin(lines, declarations, window, call, language);
 
   if (pin !== null) return pin === 'unsafe' ? 'unsafe' : 'safe';
 
@@ -171,6 +201,7 @@ export const analyzeFor = (
 
   const disable = disableVerifyOf(language);
   const lines = codeLines(content, language);
+  const declarations = declarationsOf(lines);
   const findings: string[] = [];
   const review: string[] = [];
 
@@ -182,7 +213,14 @@ export const analyzeFor = (
     const line = lines[index];
 
     if (call.test(line)) {
-      const verdict = verdictOf(lines, index, language, call, disable);
+      const verdict = verdictOf(
+        lines,
+        declarations,
+        index,
+        language,
+        call,
+        disable
+      );
       const detail = detailOf(windowFrom(lines, index), disable, verdict);
 
       if (detail !== null)
@@ -215,5 +253,12 @@ export const classify = (snippet: string, language: LanguageId): JwtVerdict => {
   const lines = codeLines(snippet, language);
   const index = lines.findIndex((line) => call.test(line));
 
-  return verdictOf(lines, Math.max(index, 0), language, call, disable);
+  return verdictOf(
+    lines,
+    declarationsOf(lines),
+    Math.max(index, 0),
+    language,
+    call,
+    disable
+  );
 };

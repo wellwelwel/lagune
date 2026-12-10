@@ -15,9 +15,9 @@ const VERIFY_CALL: Partial<Record<LanguageId, RegExp>> = {
   csharp: /\.ValidateToken(?:Async)?\s{0,16}\(/i,
 };
 
-/** A bare `algorithms=` (even a variable list we cannot inspect) counts as a pin, so it is not flagged as unpinned */
+/** A bare `algorithms=` holding an expression: a name the file declares is read there, and one it does not still counts as a pin */
 const PIN_PRESENT: Partial<Record<LanguageId, RegExp>> = {
-  python: /\balgorithms["']?\s{0,5}[=:]/i,
+  python: /\balgorithms["']?\s{0,5}[=:]\s{0,5}([^,)\n]{1,200})/i,
 };
 
 const PIN_OPTION: Partial<Record<LanguageId, RegExp>> = {
