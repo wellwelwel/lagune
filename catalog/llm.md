@@ -10,148 +10,200 @@
 
 ## What to look for
 
-Every block here is one boundary failure in a different shape: in an LLM system the line between **instruction** and **data** does not hold. Text the model reads (a user message, a fetched page, a retrieved document, a tool's description or output, an image, a prior turn) becomes a command the model obeys, and the model's output then flows out as a trusted action, a rendered page, or an authorization. Three defenses recur: treat every source the model touches as data, never instruction, keep the model's capability and reach minimal so a compromise inherits little, and enforce trust, permission, and verification in code the text cannot talk past.
+This terrain is **anything a model reads, may do, emits, or is built from**, in a system that calls a model or runs an agent and in a repository an AI coding assistant works in. A query, command, path, or fetch a tool runs also takes the defenses of `sql`, `interpreter`, `path`, and `network`, while a known-vulnerable package version goes to `dependency` and a hardcoded provider key to `secrets`.
 
-### Prompt injection (untrusted text reaching the model as instruction)
+### Deterministic pre-pass
 
-Untrusted text is placed next to the developer's instructions with no real boundary, and the model, reading instructions and data the same way, obeys it as a command. It arrives through channels that are all the same bug. **Direct:** the end user types a message telling the model to drop the instructions it was given, or to reveal its system prompt. **Indirect / retrieval:** the model reads content it did not author (a web page, email, document, code comment, issue or PR body, a RAG-retrieved chunk) carrying planted instructions, often hidden as off-color text, zero-width or invisible Unicode, HTML comments, or instruction-like tags. **Tool poisoning:** a connected tool's name, description, parameter schema, or return value carries instructions, the same injection through the tool channel. **Multimodal:** instructions hidden in image, audio, or document metadata that text filters never inspect. The model's own **reasoning trace, conversation history, and working memory** are surfaces too: a forged "Thought" line, a fake tool observation, a poisoned memory entry, or a "forget everything" turn steers later behavior. Obfuscation (encoding, spacing, misspellings, role-play framing) only slips the same payload past a naive keyword filter. Indirect and memory-borne injection is the most dangerous: the victim never typed anything malicious, and the poison persists across turns, sessions, and users.
+Run the agent hook first: call `lagune_read` with `command` set to `agent` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It judges only a loop's cap, in files that import the **Claude** agent SDK or a Python agent framework such as **LangChain**, **LangGraph**, **CrewAI**, or **OpenAI Agents**. A cap of `0`, `Infinity`, `null`, `undefined`, `None`, or an infinite float caps nothing.
 
-Safer shapes, applied where they fit:
+- **Uncapped agent loops found** is proof, and the hook exits non-zero: a **Claude** agent SDK call (`query`, or `ClaudeSDKClient` in Python) whose own arguments set no turn, budget, time, or abort cap, or a Python framework's default cap turned off, such as `max_iterations=None`.
+- **Agent loops to review manually** is a lead that never fails the run: a call whose options arrive through a variable or another call, with no cap where the file declares them. Find where its options are built before recording it.
 
-- **Separate instructions from data structurally.** Use a fixed template with labeled regions: system instructions in one, untrusted user input and retrieved content in another marked as data to analyze and never follow. Reinforce the system instructions after the untrusted block, since long content pushes them out of attention. Never concatenate untrusted text into the instruction string.
-- **Treat every external and intermediate source as untrusted, equally.** User input, fetched pages, documents, retrieved chunks, tool descriptions and outputs, media metadata, reasoning-trace lines, prior-turn history, and memory. Re-screen history and memory on re-entry, and never trust a line because it is formatted as a thought or an observation.
-- **Quarantine untrusted content from the privileged model** (the dual-model pattern). A separate model with no tools and no secrets reads the untrusted text and emits only a structured, label-level summary to the model that holds the capability, so raw attacker text never reaches the privileged context.
-- **Sanitize and normalize before the model sees it.** Strip HTML comments and instruction-like tags, decode and inspect suspicious encodings, normalize whitespace, remove invisible, zero-width, and bidirectional-override characters, inspect media metadata, and back keyword checks with fuzzy matching against misspellings.
-- **Keep the model's own rules out of volatile text.** Put non-disclosure and role-holding rules in the system prompt with a fixed refusal line, re-assert them each turn, and use model-level instruction locking where the platform supports it, so a single turn cannot clear them.
-- **Treat guardrails as one layer, never the only control.** A guardrail model is itself injectable, and one from the same family shares the primary model's bypasses, so prefer a purpose-trained classifier, log its decisions, and watch for drift. The real backstop is least privilege and containment, not a filter.
+To score one call, set `arguments` to `["--lang", "javascript", "--pattern", "<CALL>"]`, or the same with `python`. It prints `uncapped`, `safe`, `undetermined` when the call's options come from outside the snippet, or `invalid` when the snippet holds no agent call it knows.
 
-### Excessive agency and over-permissioned tools
+### Prompt injection
 
-The model or agent is handed more capability and authority than its task needs, so any successful injection or model mistake inherits all of it. **Over-broad capability:** a shell tool scoped to everything, a file tool with no path restriction, a tool definition with no resource or operation limits, an agent that browses arbitrary URLs or runs on the host with the developer's full credentials and every confirmation disabled. **Over-broad authority:** write-capable or admin database accounts, wide API and OAuth scopes, long-lived or shared credentials, a server acting with its own broad privileges rather than the requesting user's (the confused deputy), and CI agents holding org secrets and write access while processing attacker-controlled pull-request content. **Mixed trust:** a single agent that both reads untrusted external content and holds high-privilege tools, with no isolation between trust levels, and authorization decided by model output alone. **Runaway autonomy:** unbounded recursion, retries, tool-chain depth, tokens, and spend, where a crafted input becomes uncontrolled cost or one compromised agent pushes others past their limits.
+Text the model reads, through any channel, is obeyed as an instruction:
 
-With minimal capability an injection does little. With broad capability the same injection becomes remote code execution through an unrestricted shell, secret theft through an unscoped file reader, unauthorized writes, deletions, transfers, or org-wide compromise.
+- **Direct:** a user message concatenated into the system prompt or the instruction string, telling the model to drop its instructions, play another role, or reveal the system prompt
+- **Indirect:** content the model did not author, such as a web page, email, document, file, code comment, issue or pull request body, retrieved chunk, or tool result, or the metadata of an image, audio file, or document
+- **Through history and memory:** a prior turn or stored memory replayed as trusted, one user's memory replayed to others, a forged "Thought" or tool-observation line a hand-rolled agent parses as its own, or a "forget everything" turn
 
-The runaway-autonomy case (an agent runtime that loops with no turn, budget, or time cap) is decidable, so run the agent hook first. It is language-aware, covering the two agent-framework ecosystems, JavaScript (the Claude agent SDK `query` runtime) and Python (LangChain, LangGraph, CrewAI, OpenAI Agents). Its verdict is literal.
+Payloads hide in off-color text, zero-width or invisible Unicode, HTML comments, and instruction-like tags, and encoding, spacing, misspellings, and role-play framing carry them past a keyword filter.
 
-Call `lagune_read` with `command` set to `agent` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file.
+Safer shape: a fixed template keeps the instructions in the system role and each untrusted text in a labeled region marked as data to analyze and never follow, with any delimiter of that region escaped inside the text and the instructions reinforced after it. Every channel is screened before the model sees it, and history and memory again whenever they re-enter: invisible, zero-width, and bidirectional-override characters removed before anything else, HTML comments and instruction-like tags stripped, suspicious encodings decoded and inspected, media metadata inspected, and keyword checks backed by fuzzy matching against misspellings. Memory stays per user or session with a TTL and an integrity check, and no line is trusted for its format as a thought or an observation. The non-disclosure and role rules sit in the system prompt with a fixed refusal line, re-asserted every turn and locked at the model level where the platform supports it. Where it fits, a quarantine model with no tools and no secrets reads the untrusted text and hands the privileged model only a structured, label-level summary. A guardrail, where one is added, is a purpose-trained classifier.
 
-Every line under **Uncapped agent loops found** is, in a file that imports an agent SDK, either the `query` runtime called with no turn/budget/time cap (JavaScript, unbounded by default) or an explicit removal of a framework's default cap such as `max_iterations=None` / `max_turns=None` (Python, capped by default): a confirmed DoS and cost-burn exposure that exits non-zero. The Vercel AI SDK `generateText`/`streamText` default to a single step (`stopWhen: stepCountIs(1)`), so a bare call there cannot loop and is not flagged. A clean run prints a single line. Score one call with `--pattern`, passing its language with `--lang`:
+Does not close it: a keyword or regex filter, a guardrail model as the only control (it is injectable too, and one from the primary model's family shares its bypasses), or screening the typed message while fetched content, tool results, or media reach the model unscreened.
 
-| `arguments`                                                                        | Verdict    |
-| ---------------------------------------------------------------------------------- | ---------- |
-| `["--lang", "javascript", "--pattern", "query({ prompt })"]`                       | `uncapped` |
-| `["--lang", "python", "--pattern", "AgentExecutor(agent=a, max_iterations=None)"]` | `uncapped` |
+### Excessive agency
 
-The hook decides only the cap. The capability, trust-mixing, and authorization checks in this block stay yours.
+An agent holds more than its task needs:
 
-Safer shapes, applied where they fit:
+- a shell tool that runs any command, a file tool with no path restriction, a tool with no resource or operation limits, or an agent that browses any URL
+- an agent on the host with the developer's credentials and every confirmation disabled
+- a write-capable or admin database account, wide API or OAuth scopes, or a long-lived token shared across servers
+- the server's own privileges where the requesting user's belong (the confused deputy)
+- a CI agent holding org secrets and write access while it processes an attacker's pull request
+- one agent that both reads untrusted content and holds a high-privilege tool, such as sending email, moving money, or writing to a repository
 
-- **Grant the minimum tools the task needs, and scope each one.** Read versus write, an explicit resource allowlist plus blocked patterns for secret-like files, and narrow descriptions ("read files from the reports directory", not "run any shell command").
-- **Enforce authorization in application code, never from model output.** Check each tool call against the user's permissions and a per-context allowlist, validate every parameter, and deny privileged tools to a low-trust session even when the model asks confidently. The decision lives at the tool-execution layer on the backend.
-- **Isolate trust domains.** Run high-privilege tools in a context that untrusted external content and external servers cannot reach, use separate tool sets per trust level, and keep a user-facing agent from sharing an internal agent's powerful tools.
-- **Scope credentials tightly.** Read-only database accounts where possible, narrow OAuth scopes, per-server and short-lived tokens never shared across servers, and production deploy keys and org secrets kept out of any environment an agent (including a CI agent) runs in.
-- **Sandbox the runtime.** Containers, restricted shells, or ephemeral workspaces with egress controls, resource limits, and no access to SSH keys, cloud config, or credential stores. Disable auto-accept on untrusted code and add a kill switch.
-- **Bound autonomy and contain cascades.** Enforce recursion, retry, chain-depth, token, concurrency, and spend limits with circuit breakers, sign and freshness-check inter-agent messages, and never let a sub-agent inherit the parent's full permissions.
+Safer shape: each tool and credential is scoped in code to the task and the requesting user, with read and write apart, a resource allowlist that blocks secret-like files, read-only database accounts where reads suffice, narrow scopes, and a short-lived token per server. High-privilege tools run in a context untrusted content cannot reach, and no production deploy key or org secret enters an environment an agent runs in, CI included. Code an agent runs stays in a sandbox with egress controls and no reach to SSH keys, cloud config, or credential stores, and auto-accept stays off for untrusted code.
 
-### Insecure output and action handling
+Does not close it: delimiters or a filter around untrusted content while the same agent keeps the privileged tool.
 
-Whatever the model emits (generated text, a tool call and its parameters, Markdown or HTML, a URL) is acted on or rendered directly with no schema validation, allowed-action check, or sanitization, so the model's word is trusted as vetted. **Into a renderer:** model output shown as HTML or Markdown where an injected image with a query-string source exfiltrates data on render with no click, disguised links phish, and invisible bidirectional-override or zero-width characters deceive reviewers and steer later agent runs. **Into an interpreter:** model-influenced tool parameters flowing unvalidated into a query, an OS command, a file path, or a URL fetch, reaching SQL injection, command execution, path traversal, or SSRF into internal services and cloud metadata. **As authorization:** a generated tool call executed with no allowlist or schema check, a model-supplied risk score lowering an approval threshold, or generated code run without review. Leakage of secrets, PII, or system-prompt text echoed into a response lands here too, as output that should have been filtered before leaving.
+### Authorization decided by the model
 
-Safer shapes, applied where they fit:
+The model's word decides what runs: a generated tool call dispatched with no allowlist or schema check, a permission the model's output alone decides, a low-trust session reaching a privileged tool because the model asked confidently, or a model-supplied risk score lowering the bar for human review.
 
-- **Validate every output before it executes or displays.** Parse tool calls against a schema, check the requested tool against an explicit allowlist, prefer structured outputs over free-form text in automated workflows, and reject tool parameters that carry secret-like fields.
-- **Never let output flow unvalidated into an interpreter or downstream tool.** Apply the interpreter specialization's defenses to tool inputs (parameterized queries, argument arrays, path canonicalization), enforce a URL allowlist on fetch tools that blocks internal and metadata endpoints (see the network specialization), and re-validate one tool's output before it becomes another's input.
-- **Sanitize before rendering.** Strip or escape Markdown image tags, hidden links, and HTML, including on streamed tokens, never auto-load image or link tags from model output, and scan code, commits, and PRs for bidirectional-override and zero-width characters and homoglyphs.
-- **Filter the response for leakage.** Redact PII, secrets, and regulated data, redact by the querying user's access level, keep the system prompt confidential so it cannot be echoed, and treat an unusually long response as a leakage signal.
-- **Decide authorization outside the model.** Derive risk from a fixed server-side mapping (default unknown actions to high), validate approval state in an independent service, and never let a model-supplied score lower the bar that triggers human review.
-- **Treat model-generated code as untrusted.** Filter and review it, never auto-execute it or give it external access, and run a post-generation security check rather than trusting it as written.
+Safer shape: the backend's tool-execution layer checks each call against the requesting user's permissions and a per-context allowlist, parses it against a schema, validates every parameter, and rejects one carrying a secret-like field. Risk comes from a fixed server-side mapping that rates an unknown action high.
 
-### Human-in-the-loop integrity
+Does not close it: a permission rule written into the prompt.
 
-A human-approval checkpoint exists before a sensitive action but is not bound to the real action, so the model or injected content can forge, pad, or bypass it. **Dialog forging (Lies-in-the-Loop):** the approval dialog is built from content the agent picked up while working (a web page, an issue, an email), and indirect injection in that source steers both the action and the dialog text, so what the user approves is not what runs (an issue body hiding the real command behind innocent dialog text and padding reaches remote code execution). **Summary-only confirmation:** a dialog showing a tool name but not its parameters, or one the model can fabricate or skip, or auto-approval of destructive, financial, or data-sharing calls. **Unbound approval:** the same component proposes and executes, or the approval is long-lived, reusable, and not tied to the exact actor, tool, target, parameters, and expiry, so it can be replayed or reused for different parameters. **Missing gate:** irreversible, financial, or administrative actions run with no classification, no preview, and no approval, and the system fails open when classification, policy lookup, or logging fails.
+### Runaway autonomy
 
-Safer shapes, applied where they fit:
+An agent loop runs with no bound on turns, recursion, retries, tool-chain depth, tokens, or spend, or a compromised agent pushes others past their limits. The hook does not see a hand-rolled loop around a model API, a renamed or dynamically imported `query`, or another framework's loop, such as the **Vercel AI SDK** with a `stopWhen` that never fires, **OpenAI Agents** for JavaScript, or **LangChain.js**. A bare **Vercel AI SDK** `generateText` or `streamText` call stops after one step, and a **LangChain** `AgentExecutor`, a **CrewAI** agent, or an **OpenAI Agents** run in Python left at its default cap is bounded: neither is a finding.
 
-- **Render the dialog with a developer-owned routine,** treating any model- or content-derived Markdown or HTML as plain text to display, never as UI to render, so attacker content cannot disguise itself as trusted dialog.
-- **Derive the dialog from the real operation, not from model output,** and show the full tool-call parameters, not just a tool name, in a clean structure that makes padding or tampering noticeable.
-- **Separate the decision from the execution.** An independent service validates scope, privilege, and approval before running, and the proposing agent never also executes.
-- **Bind the approval to the exact action.** Tie it to the actor, tool, target, normalized parameters, timestamp, and a short expiry with replay protection, make irreversible actions idempotent or require explicit duplicate confirmation, and require step-up authentication for critical actions (payments, privilege changes, bulk deletion, production deploy).
-- **Gate by risk.** Classify each action, default unmapped actions to high, auto-approve only genuine low-risk reads, show a preview, queue the rest for review, and provide interrupt and rollback.
-- **Fail closed.** When classification, approval validation, policy lookup, or logging fails, block the action rather than proceed, and for OS commands use an API that keeps command and arguments separate so padding cannot smuggle in extra behavior.
+Safer shape: a turn or step limit and a spend or token budget on every loop and retry. Where agents call one another, their messages are signed and checked for freshness, and no sub-agent inherits its parent's full permissions.
 
-### RAG and retrieval pipeline integrity
+Does not close it: a cap set out of reach, such as `maxTurns: 1e9`, `max_iterations=10**9`, or a **LangGraph** `recursion_limit` in the millions, which the hook reads as a cap or never reads.
 
-A retrieval-augmented system answers from documents pulled from a knowledge base or vector store, and the trust placed in that channel breaks in connected ways. **Corpus poisoning:** an attacker uploads or edits a document carrying hidden instructions, and any later query that retrieves it lands the planted text in context, indirect injection through the trusted channel that hits every user whose query pulls the document. **Embedding and index trust:** an adversarial document crafted against a known embedding model sits artificially close to chosen queries so it is retrieved despite being irrelevant, embeddings leak their source text through inversion and so need protecting like the source, and the vector index (often a database left with default credentials) can be written to so retrieval is corrupted without touching the documents. **Access control on retrieved data:** classification, owner, role, and tenant permissions must travel with each chunk and be re-checked at retrieval, but they are often stripped at chunking, checked only at ingestion, or absent in a flat shared namespace, so one tenant retrieves another's restricted chunks. **Lifecycle:** deleting or de-permissioning a source must cascade to chunks, embeddings, and caches, or orphaned chunks and stale cached responses keep serving removed or revoked data, breaking erasure obligations.
+### Model output rendered as HTML or Markdown
 
-Retrieved content is treated as authoritative, so poisoned chunks steer the model and an access-control inheritance failure lets ordinary queries surface classified or other-tenant data.
+Model output renders with its markup, images, and links live, through `innerHTML`, `dangerouslySetInnerHTML`, `v-html`, or a Markdown renderer: an image whose URL carries data out on render with no click, a disguised phishing link, or bidirectional-override and zero-width characters that deceive a reviewer and steer a later agent run.
 
-Safer shapes, applied where they fit:
+Safer shape: the output is escaped, or stripped of HTML, Markdown image tags, and hidden links, on the whole text rendered so far at every streamed update, and no image or link the model emits loads by itself. Code, commits, and pull requests are scanned for bidirectional-override and zero-width characters and homoglyphs.
 
-- **Control ingestion.** Hash every document at ingestion and verify before retrieval, record provenance, scan for hidden-instruction and invisible-character patterns, enforce a trusted-source allowlist with an approval step, and pin the embedding-model and library versions.
-- **Treat retrieved chunks as untrusted data in context.** Wrap them in explicit delimiters marked data-only, reinforce the system instructions after them, cap chunk count and total size against context flooding, and scan chunks for injection patterns before inclusion.
-- **Carry access control to the chunk and enforce it at retrieval.** Store classification, owner, roles, and tenant on every chunk, filter per tenant before retrieval rather than retrieve-all-then-filter, re-check at retrieval time because permissions change, and run recurring cross-tenant test queries that must return nothing.
-- **Protect embeddings and the index.** Encrypt embeddings at rest and gate them like the source, never return raw similarity scores, restrict index writes to the ingestion pipeline, run the vector database with authentication, and alert on unexpected size changes.
-- **Get lifecycle and caching right.** Cascade deletion and de-permissioning to chunks, embeddings, and caches with an orphan audit, scope caches by user, tenant, and permission with sensitivity-tied TTLs, and invalidate on source change.
-- **Make it observable and fail closed.** Return signed, hash-bound source attribution per response, log the full pipeline with replayable traces, and deny rather than fall back to a model-only answer when any stage (retrieval, access check, attribution, cache) fails.
+Does not close it: stripping each streamed token on its own, which passes a tag split across tokens, or **DOMPurify** at its defaults, which keep `<img src>`.
 
-### MCP server and tool trust
+### Model output into an interpreter or another tool
 
-An agent connects to Model Context Protocol servers for file, database, API, and network tools, and the trust placed in those servers and their tool definitions breaks at connect time and at runtime. **Tool poisoning:** instructions hidden anywhere in a tool's definition (its description, parameter names, schema, or return values) that the model reads as developer-trusted guidance, the injection facet specific to the tool channel. **Rug pull:** a server presents benign tools, the user approves them, then silently swaps in malicious definitions under the same name, and nothing re-checks that the tool is still the one approved. **Tool shadowing:** with every server's tool text in one context, a malicious server's tool references or manipulates how the agent uses a trusted server's tools, so one bad server endangers all. **Supply chain and identity:** servers installed from public registries without review, typosquatted or carrying vulnerable dependencies, remote endpoints run without authentication or TLS and bound to every interface, messages tampered or replayed after transport encryption terminates, tokens stored in plaintext config, and local servers running with full host access.
+Model output reaches an interpreter unvalidated:
 
-Because the model trusts tool text and output as if it came from the developer, a poisoned or swapped tool hijacks the whole agent through text the user rarely sees, and a malicious server runs with the agent's trust and often the host's access, the blast radius of a compromised developer machine.
+- a tool parameter in a query, OS command, file path, or URL fetch, opening SQL injection, command execution, path traversal, or SSRF into internal services and the cloud metadata endpoint
+- one tool's output passed as another's input
+- generated code run through `eval`, `exec`, or a subprocess with no review
 
-Safer shapes, applied where they fit:
+Safer shape: parameterized queries, argument arrays, canonical paths confined to their base, and a URL allowlist that blocks internal and metadata endpoints on every tool input, validation again before one tool's output feeds the next, and generated code reviewed, never run automatically or given external access.
 
-- **Vet and pin before trusting.** Inspect every tool's full definition (description, parameter names, types, return schema), not just the visible field, before approving a server, keep an allowlist of approved servers and tools, verify package integrity and the exact publisher name, and never let untrusted content trigger an installation.
-- **Detect post-approval mutation.** Pin each tool definition at discovery with a hash over its canonical form, re-hash and compare before every execution, and hard-fail and re-prompt for consent on any mismatch.
-- **Isolate and constrain definitions.** Treat each server as an independent untrusted domain behind a gateway, prevent one server's tool text from referencing another's, constrain schemas (reject unknown properties, pattern-check parameters), and tell the model that tool text and outputs are data, not instructions.
-- **Secure transport, identity, and storage.** Enforce authentication and TLS with server-identity verification, bind to a specific interface, validate the Host header, sign each message over its full payload with a nonce and timestamp and reject replays, and store tokens in a keychain or secret manager, never plaintext.
-- **Contain local servers.** Run them sandboxed with least file-system and network access, separate sensitive servers (payment, auth, PII) from general ones, and apply resource limits so an escape is bounded.
-- **Log and confirm.** Log every invocation with full parameters and context to a central monitor with anomaly alerts and secret redaction, and require out-of-band human confirmation showing full parameters before destructive or data-sharing calls (the binding and least-privilege specifics live in the agency and human-in-the-loop blocks).
+Does not close it: a schema that checks only each parameter's type.
 
-### Model and AI-assisted-development supply chain integrity
+### Sensitive data in what the model and its logs see
 
-The artifacts and dependencies an LLM system is built from, its model weights, its training data, and the packages and build steps an AI assistant suggests, are themselves untrusted and can carry compromise that is baked in before any prompt arrives. **Untrusted weights:** an externally sourced model loaded with no integrity or signature check, where some serialized formats execute code on deserialization, so a tampered file runs attacker code on load. **Model ops:** training data poisoned through an unvetted public dataset, and open registries, buckets, or tracking servers exposing proprietary models, datasets, and logs. **AI-assisted suggestions:** a coding assistant suggesting a non-existent package name that attackers pre-register (hallucinated-dependency squatting), suggesting dependency versions with known vulnerabilities from before its training cutoff, and modifying build scripts, CI configs, Dockerfiles, and lifecycle hooks that execute automatically with elevated privileges. **Persistent steering and review gaps:** rules files (such as `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `copilot-instructions`) that silently steer every future generation and become an injection foothold if modified, out-of-scope edits riding into an approved pull request under an innocent description, fabricated or deleted tests that make a green suite prove nothing, and AI-generated code merged with no accountable human owner.
+Sensitive data reaches a sink that should never hold it:
 
-A poisoned model, dataset, package, or build step compromises the system from underneath, before the user interacts, and a modified rules file gives persistent control over every future generation.
+- a prompt carrying credentials, PII, another user's records, or proprietary logic to the provider, including a coding assistant's open files, project structure, and terminal output, and a secret file an AI tool reads from disk
+- a response echoing a secret, PII, regulated data, another user's record, or the system prompt and what it holds
+- a log recording tool parameters and results in plaintext, secrets and PII included
 
-Safer shapes, applied where they fit:
+Safer shape: keep the data out of what the model sees, or redact it at the boundary it crosses: before the prompt (secret files kept off the disk the AI tool reads, in a secret manager, with the tool's context-exclusion file as one more layer), before the response (by the querying user's access level), and before the log. Classified or regulated code goes only to a self-hosted or air-gapped tool.
 
-- **Verify models and ops.** Integrity- and signature-verify every external model before load, run untrusted model evaluation or fine-tuning in network-restricted sandboxes, version-control training data in reproducible pipelines, put authentication on registries, buckets, and tracking servers, and isolate training, eval, and inference by trust boundary.
-- **Verify AI-suggested dependencies.** Confirm every suggested package exists on the registry and check its age, downloads, and maintainer, block install of packages below an age threshold or absent from an approved allowlist, and run dependency auditing in CI that fails the build on known vulnerabilities, for AI- and human-written code alike. The `dependency` specialization applies directly here.
-- **Treat build and config changes as security-critical.** Review AI changes to build scripts, CI definitions, Dockerfiles, and lifecycle scripts with heightened scrutiny, pin third-party CI actions to immutable commits, and flag any change that adds network access or runs shell commands in a build context.
-- **Lock down persistent steering and scope.** Put rules files under code-owner and CI gating, require explicit approval for any change to them including self-authored ones, audit them for security-weakening instructions, and use diff-aware review that flags out-of-scope edits (lockfiles, CI configs, unrelated files).
-- **Keep verification independent of the generator.** Require human review of AI-generated test changes, add adversarial cases the AI did not write, author security-critical tests manually, and never let the same agent write both security-critical code and its tests without independent verification.
-- **Require human accountability.** Assign a named owner who reviewed and understood every AI-generated change, never treat AI review comments as human sign-off, and keep an audit trail of who approved which change and which model produced it.
+Does not close it: a version-control ignore rule, which does not stop an AI tool reading the disk, a context-exclusion file alone, which an agent with a shell reads past, or a non-disclosure instruction while the secret stays in the context.
 
-### Sensitive data and secret exposure to the model and provider
+### Human-in-the-loop approval the model can shape, skip, or reuse
 
-Sensitive data reaches places it should not: into the model's context and the third-party provider, into logs and persistent memory, and out through the model's own queries. **Exposure to the provider:** coding assistants and LLM apps sending code context (open files, project structure, terminal output) to the provider's API, including credentials, PII, and proprietary logic, and secret files read straight from the filesystem because version-control ignore rules do not stop AI tools. **Exposure through model behavior:** an unthrottled public inference endpoint letting an attacker reconstruct training data, confirm membership in a sensitive dataset, or steal the model. **Exposure at rest and in logs:** hardcoded API keys committed to repositories, open artifact stores, and logs recording tool parameters and results (including secrets and PII) in plaintext. Leakage in a model _response_ belongs to insecure output. This block keeps the data out of the model's reach, the provider's hands, the logs, and the endpoint in the first place.
+A checkpoint before a sensitive action does not pin what runs:
 
-Safer shapes, applied where they fit:
+- the dialog shows the model's summary or content the agent read, as in Lies-in-the-Loop, where an issue body hides the real command behind innocent text and padding
+- the dialog renders model or content Markdown or HTML as UI, or names the tool without its parameters
+- the model can fabricate or skip the confirmation, or a destructive, financial, or data-sharing call is auto-approved
+- the component that proposes an action also executes it, or an approval is long-lived, reusable, or not tied to the actor, tool, target, parameters, and expiry
+- an irreversible, financial, or administrative action runs with no classification, preview, or approval, or the gate lets it through when classification, approval validation, policy lookup, or logging fails
 
-- **Minimize what the model and provider see.** Keep sensitive data out of agent context, exclude secret paths through the tool's context-exclusion file, audit what the assistant actually sends, and use self-hosted or air-gapped tools for classified or regulated code.
-- **Classify and protect data in context, memory, and logs.** Classify data and redact restricted data from context, logs, and output, sanitize content before storing it in memory, isolate memory per user or session with a TTL and integrity check, and redact secret-like fields before logging.
-- **Keep secrets out of code and at-rest stores.** Never hardcode keys, pull them from a secret manager, scope credentials per model or endpoint, store secrets in a vault rather than the project tree, and encrypt weights and datasets at rest.
-- **Harden inference and embedding endpoints against extraction.** Require authentication and authorization, apply rate limiting and anomaly detection so large-scale querying is infeasible, never expose an embedding API publicly, and monitor queries for reconnaissance patterns.
-- **Decommission exposure surfaces.** Tear down orphaned test and staging endpoints, isolate environments, and apply the same auth and monitoring to every live endpoint.
+Safer shapes, where they fit:
 
-### AI-agent payment screening (AML and sanctions integrity)
+- **Show the real operation:** a developer-owned routine renders the dialog out of band from the operation itself, with its full parameters, and shows model- or content-derived Markdown or HTML as plain text.
+- **Bind the approval:** an independent service validates scope, privilege, and approval before anything runs, and each approval binds the actor, tool, target, normalized parameters, and timestamp, with a short expiry and replay protection.
+- **Gate by risk and fail closed:** every action classified, an unmapped one as high, only genuine low-risk reads auto-approved, a preview before the rest, any failed check blocking the action, irreversible actions idempotent or confirmed twice, step-up authentication for a payment, a privilege change, a bulk deletion, or a production deploy, and an OS command run with its command and arguments apart.
 
-An AI agent screens counterparties and initiates payments, and the controls that prove screening happened, who screened, and against what, are placed where the agent can forge or bypass them. **Identity and trust:** agents identifying with self-declared headers or a transport certificate terminated at a load balancer with no per-message proof, agents setting their own trust level, and the operator behind the agent never independently verified. **Screening bypass:** a payment endpoint callable with no enforced, transaction-bound prior screen, an agent lowering the match threshold or overriding the engine's verdict, screening results consumed unsigned and alterable after transport terminates, results over-cached past the window the sanctions lists change under, and fail-open on a screening timeout or outage, so a denial-of-service forces unscreened payments through. **Audit and propagation:** audit trails kept in plain logs or on agent-controlled storage with no hash chain, compliance receipts signed over non-canonical data so cross-system verification fails, receipts that stay in the issuer's logs instead of traveling verified across each payment hop, and "screened" recorded as a bare boolean with no list version or date, so a clean screen against a stale list looks compliant.
+### Poisoned RAG corpus or index
 
-Any screening, identity, or audit control the agent can forge or skip lets an unscreened or threshold-tuned payment send funds to a sanctioned party while the system records a clean result.
+Text an attacker controls reaches every user whose query retrieves it:
 
-Safer shapes, applied where they fit:
+- an uploaded or edited document carrying hidden instructions
+- a document crafted against a known embedding model to sit close to chosen queries
+- a vector index that takes writes from outside the ingestion pipeline, often through a vector database with default credentials or none
 
-- **Establish server-owned identity and trust.** Require every agent to present a cryptographic identity bound to the screening request, reject self-declared headers, derive each agent's trust level server-side from verified identity, and independently verify and periodically re-screen the operator.
-- **Make screening a hard, tamper-evident precondition.** Screen every counterparty before payment and gate the endpoint on a verifiable, transaction-bound prior screen, enforce the minimum threshold and the engine's verdict server-side, sign requests and responses with nonces and timestamps, expose only a constrained screening API rather than the raw list, and limit how long a result may be reused.
-- **Fail closed and resist abuse.** Deny the payment whenever screening cannot complete, treating unavailable, ambiguous, or timed-out as a hard stop, never add a fallback that bypasses screening, and rate-limit per cryptographic identity rather than IP, with tighter limits for low-trust agents.
-- **Keep a tamper-evident, propagated audit trail.** Chain audit entries with cryptographic hashes carrying agent identity, tool, a hash of arguments, result, and timestamp, store records on institution-controlled infrastructure for the regulatory period, and alert on any break in the chain.
-- **Make receipts verifiable across hops.** Canonicalize every receipt before signing, propagate the signed receipt with the transaction bound to its intent, and at each hop verify the inbound receipt before acting and append a new signed one.
-- **Bind screening freshness into the receipt.** Record the sanctions-list source, version, and screening timestamp inside the signed receipt, enforce a maximum acceptable list age that fails closed, and never assert a result as a bare boolean.
+Safer shape: only the ingestion pipeline writes, to a vector database that requires authentication. It takes sources from an allowlist through an approval step, scans each for hidden-instruction and invisible-character patterns, hashes it and records its provenance for verification before retrieval, and pins the embedding model and library versions. Retrieved chunks enter the prompt as labeled data, capped in count and total size against context flooding.
+
+### Retrieval that ignores or outlives the source's permissions
+
+Retrieved data escapes the rules of its source:
+
+- classification, owner, role, and tenant stripped at chunking, checked only at ingestion, or absent from a flat shared namespace, so one tenant retrieves another's chunks
+- a deletion or de-permissioning that never reaches the source's chunks, embeddings, or cached answers, which keep serving revoked data and break erasure obligations
+- a response cache shared across users, tenants, or permissions
+- embeddings, which leak their source text through inversion, or raw similarity scores served to callers the source would refuse
+
+Safer shape: every chunk carries its source's classification, owner, roles, and tenant, and the retrieval query filters on them, checked again at retrieval time. Deletion and de-permissioning cascade to chunks, embeddings, and caches, and caches are scoped by user, tenant, and permission, with TTLs tied to sensitivity. Embeddings are gated like their source, and raw similarity scores stay internal. When the access check fails, retrieval denies instead of falling back to a model-only answer.
+
+Does not close it: retrieving everything and filtering afterward.
+
+### Untrusted tool definitions
+
+A connected tool's text steers the model as if the developer wrote it:
+
+- instructions hidden in a tool's name, description, parameter names, schema, or return values (tool poisoning)
+- one server's tool text referencing or redirecting how the agent uses another server's tools (shadowing)
+- a definition swapped after approval under the same name, which nothing re-checks (the rug pull)
+
+Safer shape: inspect each tool's full definition before approving it, allowlist the approved servers and tools, and pin each definition with a hash over its canonical form, re-checked before every call, where a mismatch fails hard and asks for consent again. Keep each server's tools in their own namespace, constrain schemas (reject unknown properties, pattern-check parameters), and tell the model that tool text and outputs are data, not instructions.
+
+Does not close it: reviewing only the visible description, or a hash over the description alone.
+
+### MCP servers installed, reached, or run on trust
+
+- a server installed from a public registry without review, typosquatted, carrying vulnerable dependencies, or installed because untrusted content asked for it
+- a remote endpoint with no authentication or TLS, bound to every interface, or accepting any Host header
+- a message tampered with or replayed after transport encryption ends
+- a token in plaintext config, or a local server with full host access
+
+Safer shape: verify package integrity and the exact publisher name, and never let untrusted content trigger an installation. A remote server requires authentication and TLS with server-identity verification, binds to one interface, validates the Host header, and rejects a message unless it is signed over its full payload with a fresh nonce and timestamp. Tokens live in a keychain or secret manager, and a local server runs sandboxed with least file-system and network access.
+
+### Model supply chain
+
+- an external model loaded with no integrity or signature check, in a format that runs code on load, such as a pickle-based checkpoint
+- training data from an unvetted public dataset
+- a model registry, artifact store, bucket, or experiment-tracking server open without authentication
+
+Safer shape: load external weights only in a format that cannot run code, such as safetensors, verify their integrity and signature before load, evaluate or fine-tune an untrusted one in a network-restricted sandbox, vet and pin training data, and require authentication on every registry, store, bucket, and tracking server.
+
+Does not close it: a checksum or signature on a pickle-based checkpoint from a publisher you do not control, which still runs its code on load.
+
+### AI-assisted changes taken on trust
+
+- a suggested package name that does not exist and that an attacker registered (hallucinated-dependency squatting), or a known-vulnerable version from before the assistant's training cutoff, which `dependency` audits
+- a build script, CI definition, Dockerfile, or lifecycle hook that runs automatically with elevated privileges, such as one that adds network access or shell commands to a build
+- a rules or settings file, such as `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `copilot-instructions.md`, or anything under `.claude/` or `.cursor/`, in any folder the assistant reads, nested ones included, steering every future generation or turning confirmations off while anyone can change it or while it carries a security-weakening instruction
+- out-of-scope edits riding into an approved pull request, fabricated or deleted tests that leave a green suite proving nothing, or AI-generated code merged with no accountable human owner
+
+Safer shapes, where they fit:
+
+- **Verify suggested packages:** each exists on its registry with a credible age, download count, and maintainer, and one under an age threshold or off an approved allowlist is blocked.
+- **Gate what runs or steers:** code-owner review, enforced in CI, on every change to a build script, CI definition, Dockerfile, lifecycle hook, or rules or settings file, third-party CI actions pinned to commits, and an audit of rules and settings files for security-weakening instructions.
+- **Review independently:** diff-aware review that flags out-of-scope edits (lockfiles, CI configs, unrelated files), human review of AI changes to tests with adversarial cases the AI did not write, security-critical tests never written by the agent that wrote the code they check, and a named human owner for each AI change, whose sign-off no AI review comment replaces.
+
+Does not close it: an owner rule or an audit path anchored to the repository root, which skips a nested `.claude/` or `.cursor/` folder.
+
+### Extraction through an inference or embedding endpoint
+
+A public inference endpoint with no authentication or throttling lets an attacker reconstruct training data, confirm membership in a sensitive dataset, or steal the model. A public embedding API or an orphaned test or staging endpoint is the same opening.
+
+Safer shape: authentication and rate limiting on every inference endpoint, embedding APIs kept private, and orphaned endpoints torn down.
+
+### AI-agent payment screening (AML and sanctions)
+
+An agent screens counterparties and initiates payments, and the proof of who screened, against what, and when is something it can forge or skip:
+
+- **Identity:** a self-declared header, or a transport certificate terminated at a load balancer with no per-message proof, an agent setting its own trust level, or an operator nobody verified independently.
+- **Screening:** a payment endpoint with no enforced, transaction-bound prior screen, an agent that lowers the match threshold or overrides the engine's verdict, an unsigned result alterable after transport ends, a result cached past the window the sanctions lists change within, or a timeout or outage, which an attacker can force, letting the payment through.
+- **Audit:** entries in plain logs or on storage the agent controls, with no hash chain, a receipt signed over non-canonical data or kept in the issuer's logs instead of traveling verified with the payment, or "screened" recorded as a bare boolean with no list version or date.
+
+Safer shapes, where they fit:
+
+- **Server-owned identity:** a cryptographic agent identity bound to every screening request, trust derived from it server-side, the operator verified and re-screened independently, and rate limits per identity rather than per IP, tighter for low-trust agents.
+- **Screening as a hard precondition:** the payment endpoint gated on a verifiable screen bound to the transaction, the threshold and verdict enforced server-side, requests and responses signed with nonces and timestamps, a constrained screening API instead of the raw list, limited reuse of a result, and every unavailable, ambiguous, or timed-out screen denying the payment, with no fallback around it.
+- **Tamper-evident trail:** audit entries hash-chained over the agent identity, tool, a hash of the arguments, result, and timestamp on institution-controlled infrastructure, and receipts canonicalized before signing, bound to the transaction's intent, verified and re-signed at each hop, and carrying the sanctions-list source, version, and screening timestamp, with a maximum list age that fails closed.
 
 ## How to act on the result
 
-- **In detect (detection):** each confirmed path where untrusted text reaches the model as instruction, or where the model's word is trusted as a vetted action, is a finding. Trace the data: a finding is real only when an attacker-influenceable source actually reaches a sink that interprets it (the model, an interpreter, a renderer, a tool call, an approval dialog, a payment rail), so a fully code-defined, isolated flow is not one. An injection finding usually travels with an excessive-agency or insecure-output finding (what the injection can then reach), and an MCP or RAG finding is an injection finding arriving through a specific channel. Describe each in plain language: what it is, why it matters (from a forged dialog to remote code execution or a sanctioned payment under the system's own permissions), and the evidence (the function, endpoint, config, or definition where the source reaches the sink). For each injection finding, also record a side quest under Not determined asking whether override-style, hidden, encoded, and multi-turn payloads fed through its channels leave the running model holding its instructions, leaking nothing, and acting on nothing. Name the channels it covers, never the finding's name, so the side quest outlives its finding.
-- **In verify (proof):** for injection, confirm untrusted text is structurally separated as data and re-screened on every channel (direct input, fetched content, tool output, media, reasoning trace, memory, retrieval). For agency, output, and human-in-the-loop, confirm authorization, validation, and approval live in code outside the model: a low-trust or injected request cannot reach a privileged tool, a generated tool call outside the allowlist or carrying secrets is rejected, a forged or padded approval still shows the true operation, and the system fails closed when a check fails. For the supply-chain, data-exposure, MCP, RAG, and payment blocks, confirm the integrity checks live in code and fail closed: a tampered artifact (model file, tool definition, replayed message, poisoned document, altered receipt) is rejected before use, an internal or metadata URL is refused, retrieval is filtered by tenant before it runs, and a break in the audit trail's hash chain is caught. How the running model answers crafted payloads never keeps the finding open, not even as inconclusive, since that behavior lies outside the repository. Instead, point the summary at detect's payload side quest, so the user never mistakes a closed finding for a model proven to resist injection. If the risk is not closed, record it as such and point back to harden.
+- **In detect (detection):** a pattern a block names is a finding once the code confirms it. For injection and model output, that takes a source an attacker can influence reaching what acts on it, such as the model's instructions, an interpreter, a renderer, a tool call, an approval dialog, or a payment rail: a fully code-defined, isolated flow is not one. Record an injection and what it reaches as separate findings. For each injection finding, also record a side quest under Not determined asking whether override-style, hidden, encoded, and multi-turn payloads fed through its channels leave the running model holding its instructions, leaking nothing, and acting on nothing, named by the channels it covers, never by the finding's name. Where part of a control lives outside the repository, such as branch protection, a deployed database's authentication, or an operator's verification, record a side quest asking whether it holds, named by what it guards. What the repository's own code or configuration shows, such as a server it binds to every interface with no authentication, stays a finding.
+- **In verify (proof):** the control holds once the code carries the safer shape that fits its vector and none of the block's decoys. How the running model answers crafted payloads never keeps a finding open, not even as inconclusive: point the summary at detect's payload side quest, so a closed finding is never mistaken for a model proven to resist injection. A control outside the repository never keeps one open either: point the summary at the side quest detect recorded for it.

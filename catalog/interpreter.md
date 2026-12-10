@@ -10,84 +10,121 @@
 
 ## What to look for
 
+This terrain is **a value the code hands to something that reads instructions out of it**: the language's own evaluator or native deserializer, a module loader, a function looked up by name, a shell, a NoSQL, LDAP, XPath, or filter query, a format or protocol of the project's own, a Server-Side Include, a log, or a response header, and code the application loads at runtime from an origin it never verified. A relational query is `sql`, a local file opened by path is `path`, a destination the server fetches or redirects to is `network`, an XML parser's entities are `xml`, markup the browser renders is `browser`, a spreadsheet formula is `csv`, how a package manager installs dependencies is `dependency`, and a credential written to a log is `secrets`.
+
 ### Deterministic pre-pass
 
-Before reading by hand, run the interpreter hook. It is deterministic (regex over source, no runtime) and language-aware, picking each file's rules from its extension across javascript, python, php, ruby, java, kotlin, go, rust, c, cpp, and csharp.
+Run the interpreter hook first: call `lagune_read` with `command` set to `interpreter` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It reads each file as text by its extension's rules, for javascript, python, php, ruby, java, kotlin, go, rust, c, cpp, and csharp. **Dynamic-execution sinks to review** lists each file with the kinds of sink it holds, never the line, so find every call yourself. No entry is a finding by itself, and the hook always exits 0. It flags nothing in any other file, such as a shell script, an `.shtml` page, an `.ejs`, `.erb`, or **Jinja** template, or a server config. Read the flagged code, never run it, nor any remote or runtime-fetched code it pulls in.
 
-Call `lagune_read` with `command` set to `interpreter` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file.
+To score one snippet, set `arguments` to `["--lang", "<LANGUAGE>", "--pattern", "<SNIPPET>"]`. It prints `careful` when the snippet holds a sink, as `eval(x)` in javascript does, and `safe` otherwise, as for `json.loads(x)` in python.
 
-Its verdict is **not** literal, unlike the finding hooks: every line it prints is a **caution to review**, never a confirmed finding, because these sinks (`eval`, `exec`, the `Function` constructor, string-body timers, `vm`, shell exec, dynamic `require`/`import`/`include`, native deserialization) are dangerous only when attacker-influenced input reaches them, which the scan cannot decide. So the hook prints one **review** section and always exits 0. Score one snippet with `--pattern` and its language `--lang`:
+### Code evaluation and native deserialization
 
-| `arguments`                                          | Verdict   |
-| ---------------------------------------------------- | --------- |
-| `["--lang", "javascript", "--pattern", "eval(x)"]`   | `careful` |
-| `["--lang", "python", "--pattern", "json.loads(x)"]` | `safe`    |
+A string reaches the language's own evaluator: `eval`, `exec`, `Function(...)`, `setTimeout` or `setInterval` with a string body, `vm`, a template engine compiling a template the user wrote (`render_template_string`, a **Jinja** `Template`, `Handlebars.compile`, `ejs.render`), or an expression language such as SpEL, OGNL, or MVEL. Concatenation is the tell: `1; <command>` appended into `eval("x = " + arg)` runs the trailing statement. A native deserializer handed untrusted bytes (`pickle`, `Marshal.load`, `ObjectInputStream`, `BinaryFormatter`) runs code the same way, through gadget chains its language's specialization names. The hook misses template compilation and expression languages.
 
-**Read the flagged code, never run it, nor any remote or runtime-fetched code it pulls in.** Reason about each sink statically, tracing whether an untrusted value reaches it.
+Safer shapes, where they fit:
 
-### Dynamic code evaluation (eval injection)
+- **Remove the evaluator:** a `Map` or own-key lookup from a validated key to a real function, plain branching, or a data-only parser (`JSON.parse`, `json.loads`, `ast.literal_eval`, `yaml.safe_load`).
+- **Render a fixed template** and pass the user's value to it as data.
+- **Where running dynamic code is the feature**, run it behind an allowlist in a separate process or isolate with no filesystem, process, or network reach.
 
-A construct hands a string to the language's own evaluator at runtime: `eval`, `Function(...)`, `setTimeout`/`setInterval` with a string body, `vm`/`exec`-style runners, a template engine compiling a string, the equivalent in any language. When any part of that string comes from outside the code, the attacker runs whatever the language can run, under the process's permissions. The tell is string concatenation reaching the evaluator: an `arg` like `1; <command>` appended into `eval("x = " + arg)` runs the trailing statement.
+Does not close it: **Node.js**'s `vm` or `vm2`, Python's `eval` with emptied `__builtins__`, a keyword blocklist in front of the evaluator, or a lookup on a plain object, where `constructor` and `__proto__` resolve.
 
-Safer shape: remove the evaluator. The legitimate need behind a runtime `eval` is almost always a fixed set of operations or a data structure, so replace it with a lookup table mapping a validated key to a real function, a parser for the data format (`JSON.parse`, not `eval`), or plain branching. When dynamic behavior is genuinely required, run it in a sandbox that cannot reach the host (no filesystem, process, or network) and still validate the input against an allowlist first.
+### Dynamic include and import
 
-### Dynamic include, import, and file resolution
+A path or module name built from a request value reaches `include`, `require`, `import()`, `__import__`, `importlib.import_module`, or a template or view path, as `include($_GET['page'] . '.php')` does. It loads a remote URL, an uploaded file, a sibling through `../`, or a secret on disk, and runs it as code or discloses it. The hook misses `importlib.import_module` and a view path.
 
-A path or module name built from user input is fed to an include/require/import or a file-resolution call: `include($_GET['page'] . '.php')`, an importer that loads "the module the user named", a template path assembled from a request value. The attacker redirects it to a file they control or one they should never reach, a remote URL, an uploaded file, a sibling path via `../`, a secret on disk. A trailing-suffix trick (a null byte, an extra extension, an encoded separator) can defeat a naive "we always append `.php`" assumption. This is code injection when the loaded file is then executed, and path traversal when it is merely read, often both at once.
+Safer shape: a `Map` or own-key lookup from a validated key to a fixed path in code (`{ contact: './pages/contact' }`), rejecting anything else, in a directory that holds nothing executable the feature should not expose. Where a path must be derived, canonicalize it and confirm it starts with the base directory followed by a separator.
 
-Safer shape: never resolve a path or module from raw user input. Map a validated key to a fixed, code-defined path (`{ contact: './pages/contact', about: './pages/about' }[key]`), reject anything not in the map, and load only from a directory that holds nothing executable the feature should not expose. If a path must be derived, canonicalize it and confirm the result still sits inside the intended base directory before opening it.
+Does not close it: appending a fixed extension, which a null byte, an extra extension, or an encoded separator defeats, stripping `../`, or a prefix check without the trailing separator, which `/base-evil` passes.
 
-### Function and method dispatch from a name
+### Function or method chosen by name
 
-The code calls whatever the user names: `$action()`, `call_user_func($_GET['fn'])`, a dispatcher that does `obj[req.method]()`, reflection that resolves a class or method from a request string. Passing user-supplied arguments alongside the name (`call_user_func($fn, $arg)`) turns it into direct remote code execution, because `system`, a file writer, or a deserializer is just another callable name. Even without arguments, exposing every function in scope hands the attacker the dangerous ones.
+The request names what runs: `$action()`, `call_user_func($_GET['fn'])`, `obj[req.method]()`, `getattr(module, name)()`, Ruby's `send` or `constantize`, or reflection such as `Class.forName` with `Method.invoke`. With the caller's arguments it runs `system`, a file writer, or a deserializer, and without them it still reaches every function in scope. Of these, the hook flags only PHP's `call_user_func`.
 
-Safer shape: dispatch through an explicit allowlist of permitted actions, mapping a validated key to a known handler, never calling a name straight from the request. The set of callable operations must be defined in the code, not chosen by the caller.
+Safer shape: a `Map` or own-key lookup from a validated key to a handler defined in code.
 
-### Server-Side Includes (SSI) injection
+Does not close it: checking that the name exists or is callable (`typeof`, `in`, `method_exists`, `function_exists`, `respond_to?`, `hasattr`), which built-in and inherited names pass, or a blocklist of dangerous names.
 
-A server that parses Server-Side Include directives (`.shtml`-style pages, or any templating that honors `<!--#...-->`) interprets those directives before serving the page. When a user value reaches a parsed-as-SSI context unescaped, an injected `<!--#exec cmd="..."-->` runs a shell command, and `<!--#include ...-->`, `<!--#echo var="..."-->`, or `<!--#config-->` read files, leak server variables, or reshape output, all under the web server's permissions. The tell is user input landing in a page the server interprets for SSI, often reachable only because SSI parsing is enabled where it is not needed.
+### OS command
 
-Safer shape: disable SSI processing where the feature does not require it, the cleanest fix. Where it must stay on, keep untrusted input out of any SSI-parsed page, and if a value must appear, encode the SSI metacharacters (`< ! # = / . " - >`) so the directive markers cannot form. As with every surface here, the user value is data, never a directive.
+A shell runs a string built with input, through `exec`, `system`, `popen`, `shell=True`, backticks, or a single-string `Runtime.exec`: `; <command>` appends a command, and `#` comments out the rest, dropping a trailing `-type f`. An argument array still runs the attacker's choice when a value beginning with `-` is read as an option (`--upload-pack=` to `git`), when a `.bat` or `.cmd` target is parsed again by `cmd.exe` on **Windows**, or when the program's path comes from the environment, such as `$APPHOME`, or from a `$PATH` the attacker can set. The hook flags **Node.js**'s `spawn` and `execFile` only through the `child_process` import line, and never `subprocess.run` or `Popen` without `shell=True`.
 
-### The log as an interpreter
+Safer shapes, where they fit:
 
-A log line looks like inert output, but it is read again later: rendered in a dashboard, parsed by a shipper, grepped by an incident responder. That makes the log an interpreter, and untrusted text written into it raw becomes injection. A value carrying a newline forges a **second log entry** at the split, so a line that should read `parse failed for <value>` becomes two, the forged one wearing a real log level and a false actor. The same write is open to delimiter injection in a structured format, and to stored XSS or code execution where the log is later served or evaluated.
+- **No subprocess:** a library call, such as a mail API instead of a `mail` process.
+- **An argument array** (`execve`, `ProcessBuilder`, `execFile`, a `subprocess` list), with `--` before the user's values or a leading `-` rejected.
+- **A fixed program:** an absolute path, never one read from the environment, and the child's `PATH` pinned wherever the attacker can reach the environment.
 
-Closely related is **repudiation**: a log is only evidence if its actor cannot be forged. When the logged identity comes from a request header, a cookie, or a parameter the caller controls, an attacker writes `user=admin` into the record of their own action and the audit trail lies.
+Does not close it: a metacharacter blocklist, `escapeshellcmd`, which still lets the value add arguments, or an argument array that leaves a value free to begin with `-` or reads its program path from the environment.
 
-Safer shape: write through a structured logging API that encodes each untrusted value as one bound field, so a newline or delimiter cannot break out of it. Where plain-text logs are unavoidable, neutralize carriage returns and newlines on write. And take the actor for any entry from the authenticated server-side session, never from input the actor controls, so attribution holds.
+### NoSQL operator injection
 
-### The HTTP response header as an interpreter
+The value arrives as an object, not a string: `{ "user": { "$ne": null } }` in a JSON body or `user[$ne]=` in a query string turns an equality into an operator, and `$where`, `$function`, or `db.eval` runs server-side JavaScript. The hook reads no query.
 
-An HTTP response is a structured stream where a blank line (`CR LF CR LF`) ends the headers and begins the body, and each header sits on its own `CR LF`-terminated line. When user input is written into a response header without stripping those control characters, a value carrying `%0d%0a` injects new header lines, and a doubled one ends the headers early and starts a **second response the attacker fully controls**. The usual sink is a value reflected into `Location` (a redirect target), `Set-Cookie`, or any header built from a request parameter. This is **response splitting**: **cross-user defacement** delivers the forged response to another user sharing the connection (a proxy), and **cache poisoning** persists it in a shared cache so every later visitor is served the attacker's page until the entry expires.
+Safer shape: the driver's typed query API, with each value checked against the type its field expects or every user key beginning with `$` rejected at any depth, and server-side JavaScript turned off.
 
-Safer shape: never place raw user input in a response header. Prefer a framework API that sets headers as structured values (it rejects or encodes embedded control characters), and where a value must be reflected, strip or reject `CR` and `LF` before writing. As with the log, the value is one bound field, never a chance to start a new line. Most modern servers now refuse bare `CR`/`LF` in header values, but treat that as a backstop, not the fix.
+Does not close it: escaping the value as a string, or rejecting `$` keys only at the top level of the body.
 
-### Untrusted data reaching an interpreter (the general rule)
+### LDAP, XPath, and filter query injection
 
-Beyond running code, the same shape drives every injection family: a string assembled with user input is handed to an interpreter that parses instructions out of it, a NoSQL engine, an LDAP or XPath query, an RSQL or FIQL filter behind a REST `?filter=` parameter, an OS shell, an expression or template language, a network protocol stream. The interpreter need not be a standard one: a **custom or proprietary language or representation** the product itself defines (a homegrown command syntax, a control-character protocol, a template dialect) is interpreted just the same, so its reserved characters and keywords are an injection surface when user input reaches them unfiltered (the OWASP "Custom Special Character Injection" case). A crafted value (a quote that closes a string then an always-true clause, a shell `; <command>`, an LDAP `*`, or a reserved delimiter of your own format) rewrites the meaning.
+A query string assembled from input: LDAP's `*` widens a search and `)(` adds a clause, an XPath quote closes the literal before an always-true clause such as `' or '1'='1`, and an RSQL or FIQL expression behind a REST `?filter=` parameter reaches fields and operators the endpoint never meant to expose. LDAP has two contexts, a search filter and a distinguished name, each with its own characters and rules. The hook reads none of these.
 
-Safer shapes, applied where they fit (in OWASP's priority order):
+Safer shapes, where they fit:
 
-- **Use a safe, parameterized API.** The preferred option avoids the interpreter or separates data from instruction: `ProcessBuilder`/`execve`-style argument arrays (command and each argument passed separately, never one assembled string) for OS commands, a query builder for LDAP/XPath. The data is never parsed as instruction. XPath rarely offers true binding, so the shape there is a precompiled query with a variable resolver, never a path assembled from request strings.
-- **Validate the input, allowlist not blocklist.** Constrain the value to an explicitly allowed set or a tight pattern (`^[a-z0-9]{3,10}$`), reject anything else, and bound the length. Validation is a strong layer but **not a complete defense** on its own, since many fields legitimately need special characters, so it backs up a parameterized API rather than replacing it. Validate the **canonical** form, never the raw bytes: decode every layer first (percent-encoding, then a second round if the value was double-encoded, Unicode and overlong UTF-8, hex and HTML entities) and normalize, then check. A filter that runs before decoding is bypassed by `%2531` (an encoded `%`, which decodes to `%31`, then `1`) or a look-alike Unicode codepoint, the input passes the filter encoded and reaches the interpreter decoded. Canonicalize once, reject anything that still decodes further, then validate.
-- **Contextually escape, only as a last resort.** When no parameterized interface exists (legacy code, an unusual interpreter), escape with the exact encoder for that interpreter and context. This is the frailest defense, easy to get subtly wrong, and never the first choice. The context can be finer than the interpreter: LDAP has two, a search filter and a distinguished name, with different character sets and different rules, so the right encoder depends on which one the value reaches.
+- **LDAP:** a filter built with placeholders or a filter builder, or else each value escaped by the encoder for the context it lands in.
+- **XPath:** a precompiled query with a variable resolver, never a path assembled from request strings.
+- **RSQL or FIQL:** the expression parsed by its library and mapped onto an allowlist of fields and operators.
 
-For an OS shell, the command string is not the only untrusted input: the **environment** steers it too. A hardcoded `make` or `cat` still runs the attacker's binary when `$PATH` points at one, and a command path read from `$APPHOME` or a similar variable is attacker-controlled wherever the environment is. Safer shape: invoke commands by absolute path, reset or pin the environment (`PATH` above all) the child runs with, and never build a command path from an environment value, which an argument array alone does not cover (it picks the right arguments but not the right executable). Prefer a library call to shelling out at all (send mail through a mail API, not a `mail` subprocess), which removes the shell and its environment from the picture.
+Does not close it: the distinguished-name encoder on a filter value or the filter encoder on a distinguished name, or escaping quotes into an XPath string, since XPath 1.0 literals have no escape.
 
-The same rule absorbs the metacharacter tricks. A **comment marker** (`#` in a shell, `<!--` in HTML) injected mid-string truncates the rest of the interpreter's parse, dropping a trailing `-type f` or visible output. A **delimiter or special element** (a `|` in a custom record format, a reserved macro symbol) splits one field into two, so an attacker appends `|admin|` to a profile and escalates. The defense does not change: a parameterized API or a strict format parser (never hand-joined strings), backed by allowlist validation.
+### A format or protocol of the project's own
 
-NoSQL widens the surface in one way worth naming: the untrusted value can arrive as an **object, not a string**. A request that should carry `{ user: "alice" }` instead carries `{ user: { "$ne": null } }` or `{ "$where": "<js>" }`, injecting an operator or a server-side script through the shape of the input, where escaping a string would never have helped. Safer shape: build the query through the driver's typed API, reject any user-supplied key that begins with the engine's operator marker (`$` in MongoDB), validate the value's type against what the field expects, and disable server-side JavaScript evaluation (`$where`, `db.eval`) outright.
+A homegrown command syntax, a record format joined by a delimiter, a control-character protocol, a template dialect, or a network protocol stream interprets its reserved characters, the OWASP Custom Special Character Injection case. A delimiter splits one field into two (`|admin|` appended to a profile escalates it), and a comment marker such as `<!--` truncates the rest of the parse.
 
-A note on what is **not** a fix: a Web Application Firewall is not the defense. WAF signatures are bypassed by the same interpreter's own flexibility, comment insertion, encoding, function synonyms, whitespace and case tricks, so a value that the WAF passes still reaches the parser unchanged. Treat a finding as open whenever the only thing standing between untrusted input and the parser is a filter.
+Safer shape: a strict serializer and parser for the format that encode every reserved character, never hand-joined strings, with each value validated against an allowlist.
 
-### Loading code from an unverified origin (no integrity check)
+### Server-Side Includes
 
-The application loads code at runtime from a place it never verified (how a package manager resolves and installs dependencies is the `dependency` specialization). A class loaded from a network or filesystem location (`new URLClassLoader(url)` then `Class.forName(name, true, loader)` in Java, `Assembly.Load` from a path in .NET, a plugin, `.so`/`.dll`, or script read from a world-writable or attacker-reachable directory, a runtime "update" or "module" fetched over the network), then instantiated and run, executes whatever sits there under the process's permissions. If the origin is a writable directory, a downloaded file, or a channel an on-path attacker can rewrite (the classic applet over plain HTTP, intercepted and swapped), the loaded bytes are attacker-controlled, with no injection or user input needed: the act of loading is the interpreter (CWE-494, code loaded without an integrity check). The Java-specific facets of mutable mobile code that need no untrusted bytes at all (a non-final public field, a constructor-bypassing object hijack) live in the `java` specialization.
+A user value reaches a page the server parses for SSI, such as an `.shtml` page or any page under **Apache**'s `Includes` or **nginx**'s `ssi on`: `<!--#exec cmd="..."-->` runs a command, and `<!--#include-->`, `<!--#echo var="..."-->`, and `<!--#config-->` read files, leak server variables, or reshape output. The hook reads neither the pages nor the server's configuration.
 
-Safer shape: load executable code only from a fixed, code-defined, trusted location the application controls, never one assembled from input or writable by a lower-privileged actor. Where code must come from elsewhere, verify it before running it: a signature against a pinned public key, or a checksum against a known-good hash, fetched over an authenticated channel (TLS, not plain HTTP). Treat a missing integrity check on loaded code as the finding even when the path looks fixed today.
+Safer shape: SSI turned off where the feature does not need it, or else untrusted values kept out of every parsed page, or written there with `< ! # = / . " - >` encoded.
+
+Does not close it: `IncludesNOEXEC`, which leaves `#include` and `#echo` working, or stripping only `#exec`.
+
+### Log injection and a forged actor
+
+A value written raw into a log splits it: a newline forges a second entry with a real level and a false actor, a delimiter breaks a structured line, an ANSI escape rewrites the terminal that tails it, and markup or code runs where the log is served or evaluated. An actor taken from a header, cookie, or parameter the caller sets lets them write `user=admin` into the record of their own action, so the trail can be repudiated. The hook reads no log call.
+
+Safer shape: a structured logger that encodes each untrusted value as one bound field, or else every control character and Unicode line separator neutralized on write, with the actor taken from the authenticated server-side session.
+
+Does not close it: removing `\n` alone, which `\r`, U+0085, U+2028, and U+2029 pass.
+
+### Response header injection
+
+A request value reaches a response header, such as `Location`, `Set-Cookie`, or any header built from a parameter, and its `%0d%0a` decodes to CR LF: one pair adds a header, and a doubled pair ends the headers and starts a second response the attacker writes (response splitting), which a shared proxy connection serves to another user (cross-user defacement) and a shared cache to every later visitor (cache poisoning). Most current frameworks' header setters reject CR and LF, so the open form is usually a header written raw, by a CGI script printing it or a response assembled on a socket. The hook reads no header.
+
+Safer shape: a header setter that rejects or encodes CR, LF, and every character outside visible ASCII, or that same check on the value before a raw write.
+
+Does not close it: removing only the `\r\n` pair or only the first match, a check made before the value is decoded, or a proxy in front that refuses CR and LF.
+
+### Validation and filters in front of an interpreter
+
+A filter that reads the raw text loses to the interpreter's own flexibility: comment insertion, function synonyms, whitespace and case tricks, and any encoding the filter does not undo, such as `%2531` (an encoded `%` that decodes to `%31`, then `1`), double percent-encoding, overlong UTF-8, hex or HTML entities, or a look-alike Unicode codepoint. Validation alone also fails a field that legitimately needs special characters.
+
+Safer shape: the safe interface the vector's own block names, backed by allowlist validation (an allowed set or a tight pattern such as `^[a-z0-9]{3,10}$`, with a length bound) on the canonical form: decoded through every layer and normalized once, with anything that still decodes rejected.
+
+Does not close it: a WAF, a blocklist, or any filter as the only thing between the value and the interpreter.
+
+### Code loaded from an unverified origin
+
+The application runs code from where it never verified it, with no user input involved (CWE-494): `new URLClassLoader(url)` then `Class.forName(name, true, loader)`, `Assembly.Load` from a path, `plugin.Open`, a `.so`, `.dll`, plugin, or script read from a world-writable or attacker-reachable directory or a downloaded file, or a runtime update or module fetched over the network, as an applet over plain HTTP once was. A constant path into a writable directory, or a constant URL, verifies nothing. The Java-specific forms of mutable mobile code, a non-final public field or a constructor-bypassing object hijack, are `java`. The hook flags `plugin.Open` and `Assembly.Load`, never `URLClassLoader`, `dlopen`, or `ctypes`.
+
+Safer shape: code loaded only from a fixed location in code, never one assembled from input, that no lower-privileged actor can write, or else its bytes verified before they run, by a signature against a pinned public key or a hash against a known-good value, fetched over TLS.
+
+Does not close it: TLS alone, a hash fetched from the same place as the code, or verifying a file and then loading it again by path, which lets it be swapped in between.
 
 ## How to act on the result
 
-- **In detect (detection):** each confirmed path from an untrusted source to an interpreter is a finding. Describe it in plain language: what it is (the construct that interprets user input, one of the surfaces above), why it matters (the concrete impact, ranging from reading a file to full remote code execution under the process's permissions), and the evidence (the function or endpoint where the value reaches the interpreter). Trace the data: a finding is real only when an attacker-influenced value actually reaches the sink, so a fully code-defined string is not one. The integrity case is the one exception to "trace the value": code loaded and run from an origin the application never verified (a writable path, a downloaded file, a plain-HTTP fetch) is a finding on the **origin**, not on a user value, recorded the same way. It flows through detect's normal steps and is tracked like any other finding.
-- **In verify (proof):** the control holds only when untrusted input no longer reaches the interpreter as instruction, and the blocks close in three ways. Evaluation, include, and dispatch close on the **value**, reduced to a validated key into a code-defined set, or the evaluator removed. The general injection case closes on the **interface**, a parameterized or safe API carrying the data, never escaping alone. Loaded code closes on the **origin**, since no user value is involved. If a crafted value can still change what the interpreter does, or code from an unverified origin can still run, the risk is not closed: record it as such and point back to harden.
+- **In detect (detection):** a sink is a finding once a value an attacker can influence reaches it, never for a string fully defined in code, while code loaded from an unverified origin is a finding on the origin, with no value to trace. Where a block's safer shape lives outside the repository, such as a deployed web server's SSI setting or a database's server-side JavaScript, record a side quest under Not determined asking whether it holds, named by what it guards.
+- **In verify (proof):** the control holds once the code carries its block's safer shape and none of its decoys. A deployed setting never keeps a finding open: point the summary at detect's side quest for it.
