@@ -168,6 +168,64 @@ describe('analyze splits weak findings from review leads per language', () => {
     strict.deepStrictEqual(literals, [0, 0, 0, 0]);
   });
 
+  it('flags RSA with no padding as weak and RSA encryption with PKCS#1 v1.5 as review, never a signature', () => {
+    const textbook: [string, LanguageId][] = [
+      ['Cipher c = Cipher.getInstance("RSA/ECB/NoPadding");', 'java'],
+      ['val c = Cipher.getInstance("RSA/NONE/NoPadding")', 'kotlin'],
+      [
+        'crypto.publicEncrypt({ key, padding: RSA_NO_PADDING }, buf)',
+        'javascript',
+      ],
+      ['openssl_public_encrypt($d, $out, $k, OPENSSL_NO_PADDING);', 'php'],
+      ['key.public_encrypt(data, OpenSSL::PKey::RSA::NO_PADDING)', 'ruby'],
+      ['RSA_public_encrypt(len, in, out, rsa, RSA_NO_PADDING);', 'c'],
+    ];
+    const pkcs1: [string, LanguageId][] = [
+      ['Cipher c = Cipher.getInstance("RSA");', 'java'],
+      ['Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");', 'java'],
+      ['ct = pub.encrypt(msg, padding.PKCS1v15())', 'python'],
+      ['ct, err := rsa.EncryptPKCS1v15(rand.Reader, pub, msg)', 'go'],
+      ['openssl_public_encrypt($d, $out, $k);', 'php'],
+      ['enc = key.public_encrypt(data)', 'ruby'],
+      ['let ct = pub.encrypt(&mut rng, Pkcs1v15Encrypt, &data)?;', 'rust'],
+      ['var ct = rsa.Encrypt(data, RSAEncryptionPadding.Pkcs1);', 'csharp'],
+      [
+        'crypto.publicEncrypt(\n  {\n    key,\n    padding: RSA_PKCS1_PADDING,\n  },\n  buf\n)',
+        'javascript',
+      ],
+      ['RSA_public_encrypt(len, in, out, rsa, RSA_PKCS1_PADDING);', 'c'],
+    ];
+    const sound: [string, LanguageId][] = [
+      ['Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");', 'java'],
+      ['sig = priv.sign(msg, padding.PKCS1v15(), hashes.SHA256())', 'python'],
+      ['sig, err := rsa.SignPKCS1v15(nil, priv, crypto.SHA256, h)', 'go'],
+      [
+        'openssl_public_encrypt($d, $o, $k, OPENSSL_PKCS1_OAEP_PADDING);',
+        'php',
+      ],
+      [
+        'crypto.sign("sha256", data, { key, padding: RSA_PKCS1_PADDING })',
+        'javascript',
+      ],
+      [
+        'var ct = rsa.Encrypt(data, RSAEncryptionPadding.OaepSHA256);',
+        'csharp',
+      ],
+    ];
+    const verdictsOf = (cases: [string, LanguageId][]): string[] =>
+      cases.map(([code, language]) => classify(code, language));
+
+    strict.deepStrictEqual(
+      verdictsOf(textbook),
+      Array(textbook.length).fill('weak')
+    );
+    strict.deepStrictEqual(
+      verdictsOf(pkcs1),
+      Array(pkcs1.length).fill('review')
+    );
+    strict.ok(!verdictsOf(sound).some((verdict) => verdict !== 'safe'));
+  });
+
   it('flags single-DES in a non-ECB mode as weak (javascript)', () => {
     strict.strictEqual(
       classify("crypto.createCipheriv('des-cbc', k, iv)", 'javascript'),

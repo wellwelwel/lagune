@@ -1,10 +1,16 @@
 import type { CryptoVerdict } from '../../types/hooks/crypto.js';
 import type { FileAnalysis, LanguageId } from '../../types/scan.js';
-import { codeLines, firedRules } from '../../core/scan/lines.js';
+import {
+  codeLines,
+  firedNearRules,
+  firedRules,
+} from '../../core/scan/lines.js';
 import { forDetectedLanguage } from '../../core/scan/scope.js';
 import {
   cryptoMarkerOf,
   insecurePrngOf,
+  rsaPkcs1NearRulesOf,
+  rsaPkcs1RulesOf,
   timingRulesOf,
   weakCipherRulesOf,
   weakDigestRulesOf,
@@ -67,6 +73,8 @@ const reviewDetails = (language: LanguageId, content: string): string[] => {
       timingRulesOf(language),
       language
     ),
+    ...firedRules(content, rsaPkcs1RulesOf(language), language),
+    ...firedNearRules(content, rsaPkcs1NearRulesOf(language), language),
     ...randomness,
   ];
 };

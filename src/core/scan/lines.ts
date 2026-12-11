@@ -3,6 +3,7 @@ import type {
   CommentSpec,
   LanguageId,
   LineRule,
+  NearRule,
   WindowRule,
 } from '../../types/scan.js';
 
@@ -214,4 +215,27 @@ export const firedWindowRules = (
 ): string[] =>
   rules
     .filter((rule) => anyCallMissesGuard(content, rule, language))
+    .map((rule) => rule.detail);
+
+const anyCallNearMarker = (
+  content: string,
+  rule: NearRule,
+  language?: LanguageId | null
+): boolean => {
+  const lines = codeLines(content, language);
+
+  return lines.some(
+    (line, index) =>
+      rule.call.test(line) &&
+      rule.marker.test(lines.slice(index, index + rule.window).join('\n'))
+  );
+};
+
+export const firedNearRules = (
+  content: string,
+  rules: NearRule[],
+  language?: LanguageId | null
+): string[] =>
+  rules
+    .filter((rule) => anyCallNearMarker(content, rule, language))
     .map((rule) => rule.detail);

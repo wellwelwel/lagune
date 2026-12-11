@@ -106,6 +106,13 @@ export type WindowRule = {
   detail: string;
 };
 
+export type NearRule = {
+  call: RegExp;
+  marker: RegExp;
+  window: number;
+  detail: string;
+};
+
 export type AnalyzedFile = {
   file: string;
   analysis: FileAnalysis;
