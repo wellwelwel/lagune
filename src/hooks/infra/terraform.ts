@@ -168,6 +168,23 @@ const ENCRYPTION_DISABLED =
 export const disablesEncryption = (content: string): boolean =>
   ENCRYPTION_DISABLED.test(stripHclComments(content));
 
+const PUBLIC_DATABASE = /\bpublicly_accessible\s{0,16}=\s{0,16}true\b/i;
+
+const PUBLIC_WRITE_ACL =
+  /\b(?:acl|predefined_acl)\s{0,16}=\s{0,16}["'](?:public-read-write|publicReadWrite)["']/i;
+
+const PUBLIC_READ_ACL =
+  /\b(?:acl|predefined_acl)\s{0,16}=\s{0,16}["'](?:public-read|authenticated-read|publicRead|authenticatedRead)["']/i;
+
+export const exposesDatabase = (content: string): boolean =>
+  PUBLIC_DATABASE.test(stripHclComments(content));
+
+export const grantsPublicWrite = (content: string): boolean =>
+  PUBLIC_WRITE_ACL.test(stripHclComments(content));
+
+export const grantsPublicRead = (content: string): boolean =>
+  PUBLIC_READ_ACL.test(stripHclComments(content));
+
 const SECRET_IN_DATA =
   /^[ \t]*[\w-]{0,64}(?:password|secret|token|api_key|access_key|client_secret|private_key)[ \t]*=[ \t]*"(?!\$\{)[^"]{6,4096}"/im;
 

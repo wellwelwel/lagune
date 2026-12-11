@@ -8,6 +8,9 @@ import { hasCurlPipe, hasMutableFrom, runsAsRoot } from './dockerfile.js';
 import { hasScriptInjection, hasUnpinnedUses } from './github-actions.js';
 import {
   disablesEncryption,
+  exposesDatabase,
+  grantsPublicRead,
+  grantsPublicWrite,
   hasIamWildcard,
   hasPublicIngress,
   hasSecretInData,
@@ -43,6 +46,26 @@ export const RULES: Record<InfraKind, InfraRule[]> = deepFreeze({
       detail:
         'encryption explicitly disabled (encrypted, storage_encrypted, *_encryption_enabled, or encrypt_at_rest set to false)',
       test: disablesEncryption,
+    },
+    {
+      tag: 'public-database',
+      severity: 'finding',
+      detail:
+        'database reachable from the internet (publicly_accessible = true)',
+      test: exposesDatabase,
+    },
+    {
+      tag: 'public-write-acl',
+      severity: 'finding',
+      detail: 'bucket ACL lets anyone write (public-read-write)',
+      test: grantsPublicWrite,
+    },
+    {
+      tag: 'public-read-acl',
+      severity: 'advisory',
+      detail:
+        'bucket ACL lets anyone read (public-read or authenticated-read): confirm the bucket is meant to be public, such as a static site',
+      test: grantsPublicRead,
     },
     {
       tag: 'unpinned-module',

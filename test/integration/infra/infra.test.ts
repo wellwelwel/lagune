@@ -82,6 +82,32 @@ describe('terraform findings', () => {
     strict.deepStrictEqual(denies, [0, 0]);
   });
 
+  it('flags a public database and a public-write ACL, and advises on a public-read ACL', () => {
+    const verdicts = [
+      'resource "aws_db_instance" "d" { publicly_accessible = true }',
+      'resource "aws_s3_bucket_acl" "a" { acl = "public-read-write" }',
+      'resource "google_storage_bucket_acl" "g" { predefined_acl = "publicReadWrite" }',
+      'resource "aws_s3_bucket_acl" "a" { acl = "public-read" }',
+      'resource "aws_s3_bucket_acl" "a" { acl = "private" }',
+      'resource "aws_db_instance" "d" { publicly_accessible = false }',
+    ].map((tf) => classify(tf, 'terraform'));
+    const readOnly = analyze(
+      'resource "aws_s3_bucket_acl" "a" { acl = "public-read" }',
+      'terraform'
+    );
+
+    strict.deepStrictEqual(verdicts, [
+      'public-database',
+      'public-write-acl',
+      'public-write-acl',
+      'public-read-acl',
+      'safe',
+      'safe',
+    ]);
+    strict.strictEqual(readOnly.findings.length, 0);
+    strict.strictEqual(readOnly.advisory.length, 1);
+  });
+
   it('flags a git module without a pinned ref', () => {
     strict.strictEqual(
       classify('source = "git::https://example.com/vpc.git"', 'terraform'),
