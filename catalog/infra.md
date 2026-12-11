@@ -10,36 +10,77 @@
 
 ## What to look for
 
-This terrain is the **infrastructure defined as static config**: Terraform/HCL, Dockerfiles, and GitHub Actions workflows. The defect lives in the declaration, never at runtime, and most of it is decidable from the file alone: a network opened to the world, a wildcard permission, a secret in a manifest, an image that runs as root, an untrusted value spliced into a CI shell. The neighbours: how a running container is contained is `container`, and FaaS trigger/IAM wiring is `serverless`.
+This terrain is the **infrastructure a project declares as code** in Terraform, Dockerfiles, and **GitHub Actions** workflows: a network, bucket, or permission open wider than its use, a secret, encryption off, a root image, unverified code, or a CI step handed an outsider's input or an over-broad token. How a running container is contained is `container`, and a function's trigger and IAM wiring is `serverless`.
 
 ### Deterministic pre-pass
 
-Run the infra hook first. It reads only IaC files (`.tf`/`.tf.json`/`.hcl`, `Dockerfile*`, `.github/workflows/**`) and its verdict is literal.
+Call `lagune_read` with `command` set to `infra`, adding `--dir` or `--file` to `arguments` to narrow it, or `--kind` (`terraform`, `dockerfile`, `github-actions`) and `--pattern` to score one snippet. It reads Terraform (`.tf`, `.tf.json`, `.hcl`), Dockerfiles, and the workflow and action YAML under `.github`. **Infrastructure risks found** exits non-zero, and **Infrastructure hardening advisories** is posture.
 
-Call `lagune_read` with `command` set to `infra` to scan every IaC file in the project, or add `arguments` set to `["--dir", "infra"]` for a directory or `["--file", "Dockerfile"]` for a single file.
+### Access wider than its use
 
-It prints up to two sections. **Infrastructure risks found** exits non-zero and holds the decidable defects:
+An ingress rule admits `0.0.0.0/0` or `::/0` to a sensitive port, a database is `publicly_accessible`, a bucket ACL lets anyone write or read, or an `Allow` statement grants `"*"` as an action, resource, or principal, or uses `NotAction`, `NotResource`, or `NotPrincipal`. A public-read ACL is an advisory for a static site and a finding for a bucket holding private data. Judge grants wider than the app needs.
 
-- **Terraform:** a security-group / NACL ingress open to `0.0.0.0/0` (or `::/0`) on a sensitive port, a wildcard IAM `Action`/`Resource`/`Principal` (`"*"`), a literal secret in a resource attribute, `encrypted = false`, and a git-sourced module with no pinned `?ref=<commit>`.
-- **Dockerfile:** a final image that runs as root by an explicit `USER root`/`0` (a missing `USER` is not flagged, since the effective user comes from the base image, which the file does not show), and a `RUN` that pipes a downloaded script into a shell with no checksum/signature check.
-- **GitHub Actions:** an untrusted `github.event.*` field interpolated into a `run:` block (script injection), and `permissions: write-all`.
+Safer shape: admit each port only from the group or private range that needs it, keep databases and buckets private, and name each action and resource ARN the app uses.
 
-**Infrastructure hardening advisories** does not change the exit code: a final `FROM` not pinned to a `@sha256` digest, and an action pinned to a tag/branch rather than a full commit SHA. These are posture, not defects. A clean run prints a single line. Score one snippet with `--pattern` and its kind `--kind`, in the `arguments` of the same call:
+Does not close it: a non-standard port, `authenticated-read`, or a service wildcard such as `iam:*`.
 
-| `arguments`                                                 | Verdict        |
-| ----------------------------------------------------------- | -------------- |
-| `["--kind", "terraform", "--pattern", "actions = [\"*\"]"]` | `iam-wildcard` |
-| `["--kind", "dockerfile", "--pattern", "FROM node:20"]`     | `mutable-tag`  |
+### Secret in a manifest
 
-### Reading beyond the hook
+A literal credential sits in a resource attribute, a variable's `default`, or a Dockerfile `ARG` or `ENV`. A committed `terraform.tfstate` holds every managed secret, and a `COPY . .` with no `.dockerignore` copies `.env` into the image.
 
-- **Encryption that is absent, not disabled:** the hook flags `encrypted = false`, but an encryption block that simply is not written (relying on a default, or expecting a sibling module to set it) it cannot judge. Confirm at-rest encryption is actually configured for every store.
-- **`pull_request_target` and secret exposure:** a workflow that checks out untrusted PR code under `pull_request_target`, or exposes `secrets.*` / `id-token: write` to attacker-influenced steps, is dangerous only in combination. Read the trigger, the checkout, and the step that uses the secret together.
-- **Over-broad state and drift:** a plan that widens access beyond the app's need, a wildcard the policy could scope down, a public bucket or database. The hook catches the blunt cases. The right scope is a judgment.
+Safer shape: read it from a secret store or a build secret mount (`RUN --mount=type=secret`), keep state in a remote backend, and `.env` out of the build context.
 
-Safer shape: default every network to closed and open the minimum, scope every IAM statement to concrete actions and resources, keep secrets out of manifests (read them from a secret store), run containers as a non-root user from a digest-pinned base, and pin every third-party action to a commit SHA. Treat all workflow inputs from forks as untrusted.
+Does not close it: moving the literal into a tracked `.tfvars` file, or a bare `ARG` the build fills with `--build-arg`.
+
+### Encryption left off
+
+A store sets an encryption attribute such as `encrypted` to `false`, or leaves encryption to an off default or a sibling module, which the hook never sees.
+
+Safer shape: set encryption on for every store.
+
+Does not close it: deleting the `false` line.
+
+### Container running as root
+
+The final stage's last `USER` is `root` or `0`. A final stage with no `USER` on a root base image, like most official ones, runs as root too, unseen by the hook.
+
+Safer shape: end the final stage with a `USER` naming an unprivileged user.
+
+Does not close it: deleting the `USER root` line.
+
+### Unverified third-party code
+
+A **Git** module source lacks `?ref=` set to a commit, or a downloaded script runs with no `sha256sum -c` or signature check. A final `FROM` with no `@sha256:` digest and an action pinned to a tag or branch are advisories.
+
+Safer shape: pin modules and actions to a commit SHA and images to a digest, and verify a download against a checksum or key the repository pins.
+
+Does not close it: a script saved to a file first, or a checksum only printed or fetched beside the script.
+
+### Script injection in a workflow
+
+A `run:` or `script:` body splices an outsider's text through `${{ }}`, such as an issue or pull request title, a comment, or a branch name (`github.head_ref`).
+
+Safer shape: map the value into `env:` and read it as a variable (`"$TITLE"`, `process.env.TITLE`).
+
+Does not close it: `${{ env.TITLE }}` or `toJSON()` in the body, or writing it to `$GITHUB_ENV` or `$GITHUB_OUTPUT`, where a newline sets another variable such as `NODE_OPTIONS`.
+
+### Privileged workflow
+
+A workflow sets `permissions: write-all`, or a `pull_request_target` or `workflow_run` job holding secrets, a write token, or `id-token: write` checks out the pull request's code and runs it, or unpacks its artifact into the workspace and runs or trusts it. Read the trigger, the checkout or download, and the steps that hold a secret together.
+
+Safer shape: read-only `permissions` at the top, each job granted only its scopes, the pull request's code built only under `pull_request`, and its artifacts read as data outside the workspace.
+
+Does not close it: `persist-credentials: false`.
+
+### Self-hosted runner for fork pull requests
+
+A public repository runs a job a fork pull request triggers on a self-hosted runner. A private repository's runner is not a finding.
+
+Safer shape: GitHub-hosted runners for every job a fork pull request triggers, or an ephemeral self-hosted runner with no internal network or credentials, behind approval for every outside contributor.
+
+Does not close it: approval only for first-time contributors, or a persistent runner reused across jobs.
 
 ## How to act on the result
 
-- **In detect (detection):** each risk the hook reports is a finding. Record what it is, why it matters (the blast radius it opens), and the evidence (the file and the block). Advisories are posture to raise with the user, not automatic findings. It flows through detect's normal steps and is tracked like any other finding. For each Terraform or Dockerfile finding, also record a side quest under Not determined asking whether the applied infrastructure or the rebuilt image matches the tightened declaration, and for a secret that reached a manifest, one asking whether it has been rotated. Name the resource, never the finding's name, so each side quest outlives its finding.
-- **In verify (proof):** the control holds only when the declaration is actually tightened: the ingress is scoped to known CIDRs, the IAM statement names concrete actions and resources, the secret is gone from the manifest, the image runs as non-root, and the workflow treats fork input as data. The applied infrastructure, the rebuilt image, and a secret's rotation never keep the finding open, not even as inconclusive, since all three lie outside the repository. Instead, point the summary at detect's side quests, so the user never mistakes a closed finding for deployed infrastructure that matches it. If the risk is not closed, record it as such and point back to harden.
+- **In detect (detection):** each entry under **Infrastructure risks found** is a finding, and an advisory goes to the user, never a finding by itself. Also record side quests under Not determined, each named by the resource, never by the finding's name: whether the applied infrastructure or rebuilt image matches each Terraform or Dockerfile finding's tightened declaration, whether each secret in a manifest was rotated, and whether each self-hosted runner is ephemeral, isolated, and behind approval for every outside contributor.
+- **In verify (proof):** the control holds once the declaration carries its block's safer shape, neither the code nor the record shows one of its decoys, and the hook lists no risk for it. The applied infrastructure, a rebuilt image, a runner's host, and a rotation lie outside the repository and never keep a finding open, not even as inconclusive: point the summary at detect's side quest for each.
