@@ -37,6 +37,27 @@ const AMPLIFIED: RankedReason = {
   scope: 'search',
 };
 
+const PCRE_NAMED_GROUP = /(?<!\\)\(\?P</g;
+
+const PCRE_NAMED_REFERENCE = /(?<!\\)\(\?P=(\w{1,64})\)/g;
+
+const LEADING_INLINE_FLAGS = /^\(\?([ims]{1,3})\)/;
+
+/** Python and PCRE spell a named group `(?P<name>…)` and set flags inline at the start (`(?i)`), which JavaScript rejects. The same pattern in JavaScript's spelling, or null when nothing changes */
+const ecmaScriptSpelling = (
+  source: string,
+  flags: string
+): { source: string; flags: string } | null => {
+  const named = source
+    .replace(PCRE_NAMED_GROUP, '(?<')
+    .replace(PCRE_NAMED_REFERENCE, '\\k<$1>');
+  const inline = LEADING_INLINE_FLAGS.exec(named);
+  const spelled = inline === null ? named : named.slice(inline[0].length);
+  const merged = [...new Set([...flags, ...(inline?.[1] ?? '')])].join('');
+
+  return spelled === source ? null : { source: spelled, flags: merged };
+};
+
 const isValid = (source: string, flags: string): boolean => {
   try {
     compilePattern(source, flags);
@@ -118,10 +139,15 @@ const foldedCaptures = (
 
 /** Judges a regex in both matching scopes and names the strongest reason it is ReDoS-prone, if any */
 export const assess = (
-  source: string,
+  written: string,
   options: RegexSafetyOptions = Object.create(null)
 ): RegexAssessment => {
-  const flags = options.flags ?? '';
+  const writtenFlags = options.flags ?? '';
+  const spelling = isValid(written, writtenFlags)
+    ? null
+    : ecmaScriptSpelling(written, writtenFlags);
+  const source = spelling?.source ?? written;
+  const flags = spelling?.flags ?? writtenFlags;
 
   if (!isValid(source, flags)) return { verdict: 'invalid regex' };
 

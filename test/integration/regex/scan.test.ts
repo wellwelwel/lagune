@@ -610,6 +610,18 @@ await describe('scan fails a string only on proof that it is a regular expressio
       strict.deepStrictEqual(sightings(unsafe), [`${file}:${source}`]);
     });
 
+  await it('keeps a Python pattern written with a named group or a leading inline flag', async () => {
+    const { unsafe } = await scanFiles({
+      'phrases.py':
+        'PHRASE = re.compile(r"^(?P<words>(\\w+\\s?)*)$")\nLETTERS = re.compile(r"(?i)^(a|A)+$")',
+    });
+
+    strict.deepStrictEqual(sightings(unsafe).toSorted(), [
+      'phrases.py:(?i)^(a|A)+$',
+      'phrases.py:^(?P<words>(\\w+\\s?)*)$',
+    ]);
+  });
+
   await it('never fails a pattern a linear-time engine runs, only one a backtracking library runs', async () => {
     const { unsafe } = await scanFiles({
       'match.go': 'matched, _ := regexp.Match("^(\\\\w+\\\\s?)*$", data)',

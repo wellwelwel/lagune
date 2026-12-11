@@ -21,6 +21,24 @@ const expectAssessments = (
 const keywordsFrom = (letters: (index: number) => string): string =>
   `\\b(?:${Array.from({ length: 1500 }, (_, index) => letters(index)).join('|')})\\b`;
 
+describe('check reads a pattern written in Python or PCRE spelling', () => {
+  it('judges a named group, a named reference, and leading inline flags, and still refuses verbose mode', () => {
+    const verdicts = [
+      '^(?P<words>(\\w+\\s?)*)$',
+      '(?i)^(a|A)+$',
+      '^(?P<letter>[a-z])(?P=letter)+$',
+      '(?x)^(a+)+$',
+    ].map((source) => check(source));
+
+    strict.deepStrictEqual(verdicts, [
+      'unsafe',
+      'unsafe',
+      'safe',
+      'invalid regex',
+    ]);
+  });
+});
+
 describe('check reports plainly safe patterns as safe', () => {
   expectAll('safe', [
     'foobar',

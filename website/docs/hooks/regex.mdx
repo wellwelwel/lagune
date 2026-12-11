@@ -173,7 +173,7 @@ It reads source as text, so it cannot judge a pattern assembled at runtime, and 
 
 ## Check a single pattern
 
-Pass `--pattern` with the pattern's source to score it. The hook prints one word: `safe`, `unsafe`, `undetermined` when the analysis reaches its work cap before settling the pattern, or `invalid regex`. Repeat `--pattern` to score several at once, one verdict per pattern, in order.
+Pass `--pattern` with the pattern's source to score it. The hook prints one word: `safe`, `unsafe`, `undetermined` when the analysis reaches its work cap before settling the pattern, or `invalid regex`. Repeat `--pattern` to score several at once, one verdict per pattern, in order. A pattern written in **Python** or PCRE spelling, with a named group `(?P<name>…)` or flags set inline at its start such as `(?i)`, is read as **JavaScript** spells it, while verbose mode `(?x)`, an atomic group, and a possessive quantifier read `invalid regex`.
 
 <Tabs>
   <TabItem value="one" label="One pattern" default>
