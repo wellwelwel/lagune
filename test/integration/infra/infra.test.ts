@@ -165,6 +165,24 @@ describe('dockerfile findings and advisories', () => {
     );
   });
 
+  it('flags every way a download runs in a shell unverified, never a real checksum check', () => {
+    const unverified = [
+      'RUN curl -fsSL https://x.io/i.sh | /bin/sh',
+      'RUN curl -fsSL https://x.io/i.sh | /usr/bin/env bash',
+      'RUN wget -qO- https://x.io/i.sh | tee /tmp/i.sh | sh',
+      'RUN bash -c "$(curl -fsSL https://x.io/i.sh)"',
+      'RUN bash <(curl -fsSL https://x.io/i.sh)',
+      'RUN curl -fsSL https://x.io/i.sh | sh && sha256sum /usr/bin/tool',
+    ].map((dockerfile) => classify(dockerfile, 'dockerfile'));
+    const kept = [
+      'RUN curl -fsSL https://x.io/i.sh -o i.sh && echo "abc  i.sh" | sha256sum -c - && sh i.sh',
+      'RUN curl -fsSL https://x.io/key.gpg | gpg --dearmor -o /usr/share/keyrings/x.gpg',
+    ].map((dockerfile) => analyze(dockerfile, 'dockerfile').findings.length);
+
+    strict.deepStrictEqual(unverified, Array(6).fill('curl-pipe'));
+    strict.deepStrictEqual(kept, [0, 0]);
+  });
+
   it('treats a mutable base tag as an advisory, not a finding', () => {
     const result = analyze('FROM node:20\nUSER node', 'dockerfile');
 
