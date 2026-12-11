@@ -121,6 +121,23 @@ describe('terraform findings', () => {
     strict.deepStrictEqual(kept, [0, 0, 0]);
   });
 
+  it('reads a wildcard in a jsonencode object or a Principal object, and judges each statement by its own effect', () => {
+    const wildcards = [
+      'policy = jsonencode({ Statement = [{ Effect = "Allow", Action = "*", Resource = "*" }] })',
+      'policy = jsonencode({ Statement = [{ Effect = "Allow", Principal = { AWS = "*" }, Action = "s3:GetObject" }] })',
+      '{"Statement":[{"Effect":"Allow","Principal":{"AWS":"*"},"Action":"s3:GetObject"}]}',
+      'statement {\n  effect    = "Allow"\n  actions   = ["*"]\n  resources = ["*"]\n}\nstatement {\n  effect    = "Deny"\n  actions   = ["s3:DeleteBucket"]\n}',
+      'data "aws_iam_policy_document" "d" {\n  statement {\n    effect  = "Deny"\n    actions = ["s3:DeleteBucket"]\n  }\n  statement {\n    actions   = ["*"]\n    resources = ["*"]\n  }\n}',
+    ].map((tf) => classify(tf, 'terraform'));
+    const guardrails = [
+      'statement {\n  effect    = "Deny"\n  actions   = ["*"]\n  resources = ["*"]\n  condition {\n    test = "Bool"\n  }\n}',
+      '{"Statement":[{"Effect":"Deny","Principal":"*","Action":"s3:*","Resource":"*","Condition":{"Bool":{"aws:SecureTransport":"false"}}}]}',
+    ].map((tf) => analyze(tf, 'terraform').findings.length);
+
+    strict.deepStrictEqual(wildcards, Array(5).fill('iam-wildcard'));
+    strict.deepStrictEqual(guardrails, [0, 0]);
+  });
+
   it('flags a git module without a pinned ref', () => {
     strict.strictEqual(
       classify('source = "git::https://example.com/vpc.git"', 'terraform'),

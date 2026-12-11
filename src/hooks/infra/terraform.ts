@@ -144,34 +144,71 @@ export const hasPublicIngress = (content: string): boolean =>
     (body) => OPEN_CIDR.test(body) && coversSensitivePort(body)
   );
 
-const IAM_WILDCARD_LINE = [
-  /^[ \t]*actions\s*=\s*\[\s*["']\*["']/im,
-  /^[ \t]*resources\s*=\s*\[\s*["']\*["']/im,
-  /["']Action["']\s{0,16}:\s{0,16}\[?\s{0,16}["']\*["']/i,
-  /["']Resource["']\s{0,16}:\s{0,16}\[?\s{0,16}["']\*["']/i,
-  /["']Principal["']\s{0,16}:\s{0,16}\[?\s{0,16}["']\*["']/i,
-  /\bidentifiers\s{0,16}=\s{0,16}\[\s{0,16}["']\*["']/im,
-  /^[ \t]*not_(?:actions|resources)\s{0,16}=/im,
-  /^[ \t]*not_principals\s{0,16}\{/im,
-  /["']?Not(?:Action|Resource|Principal)["']?\s{0,16}[:=]/,
+const IAM_WILDCARD = [
+  /^[ \t]*actions\s{0,16}=\s{0,16}\[\s{0,16}["']\*["']/gim,
+  /^[ \t]*resources\s{0,16}=\s{0,16}\[\s{0,16}["']\*["']/gim,
+  /["']?\b(?:Action|Resource|Principal)\b["']?\s{0,16}[:=]\s{0,16}\[?\s{0,16}["']\*["']/g,
+  /["']?\bPrincipal\b["']?\s{0,16}[:=]\s{0,16}\{[^}]{0,200}["']\*["']/g,
+  /\bidentifiers\s{0,16}=\s{0,16}\[\s{0,16}["']\*["']/gim,
+  /^[ \t]*not_(?:actions|resources)\s{0,16}=/gim,
+  /^[ \t]*not_principals\s{0,16}\{/gim,
+  /["']?\bNot(?:Action|Resource|Principal)\b["']?\s{0,16}[:=]/g,
 ];
 
-const DENY =
-  /\beffect\s{0,16}=\s{0,16}["']?Deny|["']Effect["']\s{0,16}:\s{0,16}["']Deny/i;
+const EFFECT = /["']?\beffect\b["']?\s{0,16}[:=]\s{0,16}["']?(Allow|Deny)\b/i;
+
+const enclosingOpen = (text: string, index: number): number => {
+  let depth = 0;
+
+  for (let at = index - 1; at >= 0; at -= 1) {
+    if (text[at] === '}') depth += 1;
+    if (text[at] !== '{') continue;
+    if (depth === 0) return at;
+
+    depth -= 1;
+  }
+
+  return -1;
+};
+
+/** The block's own text, with every nested block dropped, so one statement never reads a sibling's effect */
+const ownLevel = (block: string): string => {
+  let depth = 0;
+  let kept = '';
+
+  for (const char of block) {
+    if (char === '{') depth += 1;
+    if (depth === 1) kept += char;
+    if (char === '}') depth -= 1;
+  }
+
+  return kept;
+};
+
+/** A statement with no effect of its own allows, as an IAM policy document does by default */
+const deniesAt = (text: string, index: number): boolean => {
+  for (
+    let open = enclosingOpen(text, index);
+    open !== -1;
+    open = enclosingOpen(text, open)
+  ) {
+    const block = balancedSpan(text, open, '{', '}');
+    const effect = block === null ? null : EFFECT.exec(ownLevel(block));
+
+    if (effect !== null) return effect[1].toLowerCase() === 'deny';
+  }
+
+  return false;
+};
 
 export const hasIamWildcard = (content: string): boolean => {
-  const lines = content.split('\n');
+  const stripped = stripHclComments(content);
 
-  return lines.some((line, index) => {
-    if (!IAM_WILDCARD_LINE.some((rule) => rule.test(line))) return false;
-
-    const window = lines
-      .slice(Math.max(0, index - 10), Math.min(lines.length, index + 11))
-      .join('\n');
-
-    // A wildcard inside a Deny statement is a guardrail, the opposite of an over-grant.
-    return !DENY.test(window);
-  });
+  return IAM_WILDCARD.some((rule) =>
+    [...stripped.matchAll(rule)].some(
+      (match) => !deniesAt(stripped, match.index)
+    )
+  );
 };
 
 export const hasUnpinnedModule = (content: string): boolean =>
