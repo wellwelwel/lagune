@@ -11,10 +11,22 @@ import {
 } from './patterns.js';
 
 const SECURITY_CONTEXT =
-  /\b(?:token|secret|password|nonce|salt|session|csrf|auth|credential|api[_-]?key|private[_-]?key|otp|reset|\biv\b)\b/i;
+  /\b(?:token|secret|password|nonce|salt|session|csrf|auth|credential|api[\s_-]?key|private[\s_-]?key|otp|reset|iv)\b/i;
+
+const CAMEL_JOINT = /([a-z\d])([A-Z])/g;
+
+const ACRONYM_JOINT = /([A-Z])([A-Z][a-z])/g;
+
+const SNAKE_JOINT = /_/g;
 
 const PRNG_DETAIL =
   'insecure PRNG in a security context: use a cryptographically secure generator (secrets / SecureRandom / crypto rand)';
+
+const wordsOf = (code: string): string =>
+  code
+    .replace(CAMEL_JOINT, '$1 $2')
+    .replace(ACRONYM_JOINT, '$1 $2')
+    .replace(SNAKE_JOINT, ' ');
 
 const weakDetails = (language: LanguageId, content: string): string[] =>
   firedRules(content, weakCipherRulesOf(language), language);
@@ -31,7 +43,7 @@ const prngInSecurityContext = (
 
     const window = lines.slice(Math.max(0, index - 3), index + 4).join('\n');
 
-    return SECURITY_CONTEXT.test(window);
+    return SECURITY_CONTEXT.test(wordsOf(window));
   });
 };
 

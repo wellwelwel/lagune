@@ -104,6 +104,22 @@ describe('analyze splits weak findings from review leads per language', () => {
     );
   });
 
+  it('reads a security word inside a camelCase, acronym, or snake_case name', () => {
+    const named = [
+      'const resetToken = Math.random().toString(36)',
+      'const reset_token = Math.random()',
+      'const CSRFToken = Math.random()',
+      'const sessionId = Math.random()',
+    ].map((code) => analyzeFor('javascript', code).review.length);
+    const unrelated = [
+      'const authorName = Math.random()',
+      'const tokenizer = Math.random()',
+    ].map((code) => analyzeFor('javascript', code).review.length);
+
+    strict.deepStrictEqual(named, [1, 1, 1, 1]);
+    strict.deepStrictEqual(unrelated, [0, 0]);
+  });
+
   it('flags a non-crypto RNG only in a security context (php)', () => {
     strict.strictEqual(
       analyzeFor('php', '$token = mt_rand();').review.length,
