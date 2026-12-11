@@ -68,6 +68,14 @@ A public client, such as a mobile or single-page app, that redeems a code with n
 
 Safer shape: the authorization-code flow with PKCE (`S256`) for every client, and the client secret only on a server.
 
+### Code redeemed at the wrong provider (mix-up)
+
+A client that works with more than one provider, such as one a tenant registers for its own sign-on, and redeems each code at whichever provider the session names lets an attacker's provider forward the user to an honest one and receive the honest provider's code at its own token endpoint. A client with a single provider is not a finding.
+
+Safer shape: keep the issuer the request went to beside `state`, let no two providers share an issuer, and reject an authorization response whose `iss` (RFC 9207) is missing or not exactly that issuer, or give each provider a `redirect_uri` of its own and redeem a code only at the provider whose callback received it.
+
+Does not close it: `state`, PKCE, or `nonce`, the ID token's `iss` checked after the code is redeemed, or a `redirect_uri` for each provider while the callback still redeems at the provider the session names.
+
 ### Identity read from an unvalidated token
 
 Reading the user, such as their email, from an ID token the code never validated, or accepting an access token or the `userinfo` it unlocks as proof of who the user is, logs in whoever holds a token issued to another client: token substitution, the confused deputy. An access token the server redeemed in its own code exchange, then used to read the user's profile, is not a finding.
