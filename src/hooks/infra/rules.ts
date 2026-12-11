@@ -4,7 +4,12 @@ import type {
   InfraVerdict,
 } from '../../types/hooks/infra.js';
 import { deepFreeze } from '../../core/collections.js';
-import { hasCurlPipe, hasMutableFrom, runsAsRoot } from './dockerfile.js';
+import {
+  bakesSecretIntoImage,
+  hasCurlPipe,
+  hasMutableFrom,
+  runsAsRoot,
+} from './dockerfile.js';
 import { hasScriptInjection, hasUnpinnedUses } from './github-actions.js';
 import {
   disablesEncryption,
@@ -80,6 +85,13 @@ export const RULES: Record<InfraKind, InfraRule[]> = deepFreeze({
       severity: 'finding',
       detail: 'final image sets USER root (or USER 0)',
       test: runsAsRoot,
+    },
+    {
+      tag: 'secret-in-data',
+      severity: 'finding',
+      detail:
+        'a secret-named ARG or ENV with a literal value, kept in the image history: use RUN --mount=type=secret',
+      test: bakesSecretIntoImage,
     },
     {
       tag: 'curl-pipe',

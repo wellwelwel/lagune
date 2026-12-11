@@ -1,3 +1,5 @@
+import { SECRET_NAME } from './secret-name.js';
+
 const OPEN_CIDR =
   /(?:cidr_blocks?|cidr_ipv4|cidr_ipv6)\s{0,16}=\s{0,16}\[?\s{0,16}["'](?:0\.0\.0\.0\/0|::\/0)["']|["']::\/0["']/;
 
@@ -248,9 +250,6 @@ const SECRET_IN_DATA =
   /^[ \t]*[\w-]{0,64}(?:password|secret|token|api_key|access_key|client_secret|private_key)[ \t]*=[ \t]*"(?!\$\{)[^"]{6,4096}"/im;
 
 const VARIABLE_BLOCK = /\bvariable\s{1,16}"([\w-]{1,128})"\s{0,16}\{/g;
-
-const SECRET_NAME =
-  /password|secret|token|api_key|access_key|client_secret|private_key/i;
 
 const LITERAL_DEFAULT = /\bdefault\s{0,16}=\s{0,16}"(?!\$\{)[^"]{6,4096}"/;
 

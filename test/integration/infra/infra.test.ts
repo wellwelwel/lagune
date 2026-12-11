@@ -200,6 +200,25 @@ describe('dockerfile findings and advisories', () => {
     strict.deepStrictEqual(kept, [0, 0]);
   });
 
+  it('flags a secret-named ARG or ENV with a literal value, never a reference, a path, or a bare ARG', () => {
+    const baked = [
+      'ENV DB_PASSWORD=hunter2hunter2',
+      'ARG API_TOKEN="abc123def456"',
+      'ENV DB_PASSWORD hunter2hunter2',
+      'ENV A=1 CLIENT_SECRET=s3cr3tvalue',
+    ].map((dockerfile) => classify(dockerfile, 'dockerfile'));
+    const kept = [
+      'ARG NPM_TOKEN',
+      'ENV DB_PASSWORD=$DB_PASSWORD',
+      'ENV DB_PASSWORD_FILE=/run/secrets/db',
+      'ENV TOKEN_URL=https://auth.example.com/token',
+      'ENV NODE_ENV=production',
+    ].map((dockerfile) => analyze(dockerfile, 'dockerfile').findings.length);
+
+    strict.deepStrictEqual(baked, Array(4).fill('secret-in-data'));
+    strict.deepStrictEqual(kept, [0, 0, 0, 0, 0]);
+  });
+
   it('treats a mutable base tag as an advisory, not a finding', () => {
     const result = analyze('FROM node:20\nUSER node', 'dockerfile');
 

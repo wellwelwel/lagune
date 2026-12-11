@@ -1,3 +1,5 @@
+import { SECRET_NAME } from './secret-name.js';
+
 const finalStage = (content: string): string => {
   const lines = content.split('\n');
   let start = 0;
@@ -17,6 +19,47 @@ export const runsAsRoot = (content: string): boolean => {
 
   return /^(?:root|0)\b/i.test(users[users.length - 1][1]);
 };
+
+const ARG_OR_ENV = /^[ \t]*(ARG|ENV)[ \t]+(.+)$/gim;
+
+const ASSIGNMENT = /([\w.-]{1,128})=("[^"]*"|'[^']*'|\S+)/g;
+
+const LEGACY_ENV = /^([\w.-]{1,128})[ \t]+(\S.*)$/;
+
+const NOT_A_SECRET_VALUE =
+  /_(?:url|uri|path|file|dir|endpoint|host|name|length|ttl|expiry|header)$/i;
+
+const holdsLiteralSecret = (name: string, raw: string): boolean => {
+  const value = raw.replace(/^["']|["']$/g, '');
+
+  return (
+    SECRET_NAME.test(name) &&
+    !NOT_A_SECRET_VALUE.test(name) &&
+    value.length >= 6 &&
+    !/^[$/]/.test(value)
+  );
+};
+
+const declaredPairs = (keyword: string, rest: string): [string, string][] => {
+  const assignments = [...rest.matchAll(ASSIGNMENT)].map(
+    (match): [string, string] => [match[1], match[2]]
+  );
+
+  if (assignments.length > 0 || keyword.toUpperCase() !== 'ENV')
+    return assignments;
+
+  const legacy = LEGACY_ENV.exec(rest.trim());
+
+  return legacy === null ? [] : [[legacy[1], legacy[2]]];
+};
+
+/** An ARG or ENV value stays in the image's history and config, readable by anyone who pulls the image */
+export const bakesSecretIntoImage = (content: string): boolean =>
+  [...content.matchAll(ARG_OR_ENV)].some((match) =>
+    declaredPairs(match[1], match[2]).some(([name, value]) =>
+      holdsLiteralSecret(name, value)
+    )
+  );
 
 const DOWNLOADER = /\b(?:curl|wget)\b/;
 
