@@ -27,7 +27,7 @@ export const RULES: Record<InfraKind, InfraRule[]> = deepFreeze({
       tag: 'iam-wildcard',
       severity: 'finding',
       detail:
-        'IAM policy grants a wildcard Action / Resource / Principal ("*")',
+        'IAM policy grants a wildcard Action / Resource / Principal ("*"), or allows everything but a list through NotAction / NotResource / NotPrincipal',
       test: hasIamWildcard,
     },
     {

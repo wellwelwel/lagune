@@ -129,6 +129,9 @@ const IAM_WILDCARD_LINE = [
   /["']Resource["']\s{0,16}:\s{0,16}\[?\s{0,16}["']\*["']/i,
   /["']Principal["']\s{0,16}:\s{0,16}\[?\s{0,16}["']\*["']/i,
   /\bidentifiers\s{0,16}=\s{0,16}\[\s{0,16}["']\*["']/im,
+  /^[ \t]*not_(?:actions|resources)\s{0,16}=/im,
+  /^[ \t]*not_principals\s{0,16}\{/im,
+  /["']?Not(?:Action|Resource|Principal)["']?\s{0,16}[:=]/,
 ];
 
 const DENY =

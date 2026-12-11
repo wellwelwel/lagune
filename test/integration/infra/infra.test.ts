@@ -66,6 +66,22 @@ describe('terraform findings', () => {
     strict.deepStrictEqual(kept, [0, 0]);
   });
 
+  it('treats an Allow statement with NotAction, NotResource, or NotPrincipal as a wildcard, never a Deny one', () => {
+    const allows = [
+      'policy = jsonencode({ Statement = [{ Effect = "Allow", NotAction = "iam:*", Resource = "arn:aws:s3:::b/*" }] })',
+      'statement {\n  not_actions = ["iam:*"]\n  resources   = ["arn:aws:s3:::b"]\n}',
+      '{"Statement":[{"Effect":"Allow","NotResource":"arn:aws:s3:::secret/*","Action":"s3:GetObject"}]}',
+      'statement {\n  not_principals {\n    type        = "AWS"\n    identifiers = ["arn:aws:iam::1:root"]\n  }\n}',
+    ].map((tf) => classify(tf, 'terraform'));
+    const denies = [
+      'statement {\n  effect      = "Deny"\n  not_actions = ["s3:GetObject"]\n  resources   = ["arn:aws:s3:::b/*"]\n}',
+      '{"Statement":[{"Effect":"Deny","NotAction":["s3:GetObject"],"Resource":"*"}]}',
+    ].map((tf) => analyze(tf, 'terraform').findings.length);
+
+    strict.deepStrictEqual(allows, Array(4).fill('iam-wildcard'));
+    strict.deepStrictEqual(denies, [0, 0]);
+  });
+
   it('flags a git module without a pinned ref', () => {
     strict.strictEqual(
       classify('source = "git::https://example.com/vpc.git"', 'terraform'),
