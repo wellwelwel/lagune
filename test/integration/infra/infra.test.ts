@@ -50,6 +50,22 @@ describe('terraform findings', () => {
     );
   });
 
+  it('flags encryption disabled under any encryption attribute, never one commented out or enabled', () => {
+    const disabled = [
+      'resource "aws_db_instance" "d" { storage_encrypted = false }',
+      'resource "aws_ebs_volume" "v" { encrypted = false }',
+      'resource "aws_elasticache_replication_group" "r" { at_rest_encryption_enabled = false }',
+      'resource "aws_elasticsearch_domain" "e" { encrypt_at_rest { enabled = false } }',
+    ].map((tf) => classify(tf, 'terraform'));
+    const kept = [
+      'resource "aws_db_instance" "d" { storage_encrypted = true }',
+      '# storage_encrypted = false',
+    ].map((tf) => analyze(tf, 'terraform').findings.length);
+
+    strict.deepStrictEqual(disabled, Array(4).fill('encryption-disabled'));
+    strict.deepStrictEqual(kept, [0, 0]);
+  });
+
   it('flags a git module without a pinned ref', () => {
     strict.strictEqual(
       classify('source = "git::https://example.com/vpc.git"', 'terraform'),

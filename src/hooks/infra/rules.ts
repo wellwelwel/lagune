@@ -7,6 +7,7 @@ import { deepFreeze } from '../../core/collections.js';
 import { hasCurlPipe, hasMutableFrom, runsAsRoot } from './dockerfile.js';
 import { hasScriptInjection, hasUnpinnedUses } from './github-actions.js';
 import {
+  disablesEncryption,
   hasIamWildcard,
   hasPublicIngress,
   hasSecretInData,
@@ -39,8 +40,9 @@ export const RULES: Record<InfraKind, InfraRule[]> = deepFreeze({
     {
       tag: 'encryption-disabled',
       severity: 'finding',
-      detail: 'encryption explicitly disabled (encrypted = false)',
-      test: (content) => /\bencrypted\s{0,16}=\s{0,16}false\b/i.test(content),
+      detail:
+        'encryption explicitly disabled (encrypted, storage_encrypted, *_encryption_enabled, or encrypt_at_rest set to false)',
+      test: disablesEncryption,
     },
     {
       tag: 'unpinned-module',

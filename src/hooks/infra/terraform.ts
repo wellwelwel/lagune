@@ -159,6 +159,12 @@ export const hasUnpinnedModule = (content: string): boolean =>
         ) && !/\?ref=[0-9a-f]{6,40}\b/i.test(line)
     );
 
+const ENCRYPTION_DISABLED =
+  /\b(?:\w{0,40}_)?encrypted\s{0,16}=\s{0,16}false\b|\b\w{0,40}encryption_enabled\s{0,16}=\s{0,16}false\b|\bencrypt_at_rest\s{0,16}\{[^}]{0,200}\benabled\s{0,16}=\s{0,16}false\b/i;
+
+export const disablesEncryption = (content: string): boolean =>
+  ENCRYPTION_DISABLED.test(stripHclComments(content));
+
 const SECRET_IN_DATA =
   /^[ \t]*[\w-]{0,64}(?:password|secret|token|api_key|access_key|client_secret|private_key)[ \t]*=[ \t]*"(?!\$\{)[^"]{6,4096}"/im;
 
