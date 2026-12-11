@@ -145,6 +145,15 @@ const restOfCall = (code: string, from: number): string => {
   return code.slice(from, limit);
 };
 
+const NEXT_ARGUMENT = /^\s{0,16},/;
+
+/** A literal passed straight into a call that asks for .NET's non-backtracking engine runs in linear time */
+const runsWithoutBacktracking = (text: string, after: number): boolean => {
+  const rest = restOfCall(text, after);
+
+  return NEXT_ARGUMENT.test(rest) && LINEAR_OPTION.test(rest);
+};
+
 const flagsPassed = (rest: string): string =>
   flagsOf(
     [...rest.matchAll(FLAG_CONSTANT)].flatMap((match) => {
@@ -220,14 +229,13 @@ const collectCallArguments = (
 
       if (literal === null) continue;
 
-      const rest = restOfCall(code, literal.next);
+      if (runsWithoutBacktracking(code, literal.next)) continue;
 
-      if (!LINEAR_OPTION.test(rest))
-        keep(
-          out,
-          decodeLiteral(code, literal.open, literal.end, language),
-          flagsPassed(rest)
-        );
+      keep(
+        out,
+        decodeLiteral(code, literal.open, literal.end, language),
+        flagsPassed(restOfCall(code, literal.next))
+      );
     }
 };
 
@@ -256,7 +264,10 @@ const quotedCandidates = (
   strings: readonly BoundString[]
 ): { marked: boolean; candidate: BoundCandidate }[] =>
   strings
-    .filter(({ token }) => !token.interpolated)
+    .filter(
+      ({ token }) =>
+        !token.interpolated && !runsWithoutBacktracking(text, token.end + 1)
+    )
     .map(({ token, names, label, callee }) => ({
       marked: isMarkedLiteral(text, token, language),
       candidate: {

@@ -642,6 +642,20 @@ await describe('scan fails a string only on proof that it is a regular expressio
     );
   });
 
+  await it('leaves a literal passed straight into a NonBacktracking regex alone, never one only held in a name', async () => {
+    const { unsafe, unconfirmed } = await scanFiles({
+      'Slugs.cs':
+        'static readonly Regex Linear = new Regex(@"^(\\w+\\s?)*$", RegexOptions.NonBacktracking);\nstatic readonly Regex Backtracking = new Regex(@"^([a-z]+-?)*$");',
+      'Other.cs':
+        'static bool Ok(string s) => Regex.IsMatch(s, @"^(\\w+\\s?)*$", RegexOptions.NonBacktracking);',
+      'Held.cs':
+        'const string P = @"^(\\w+\\s?)*$";\nstatic readonly Regex R = new Regex(Q, RegexOptions.NonBacktracking);',
+    });
+
+    strict.deepStrictEqual(sightings(unsafe), ['Slugs.cs:^([a-z]+-?)*$']);
+    strict.deepStrictEqual(sightings(unconfirmed), ['Held.cs:^(\\w+\\s?)*$']);
+  });
+
   await it('never fails a pattern a linear-time engine runs, only one a backtracking library runs', async () => {
     const { unsafe } = await scanFiles({
       'match.go': 'matched, _ := regexp.Match("^(\\\\w+\\\\s?)*$", data)',
