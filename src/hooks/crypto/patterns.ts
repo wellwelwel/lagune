@@ -12,7 +12,10 @@ const TEXTBOOK_RSA =
   'RSA with no padding (textbook RSA) is deterministic and malleable: use OAEP';
 
 const RSA_PKCS1_ENCRYPTION =
-  'RSA encryption with PKCS#1 v1.5 padding, the default of a bare "RSA" transformation in Java, falls to a Bleichenbacher padding oracle wherever a decryption error shows: use OAEP';
+  'RSA encryption with PKCS#1 v1.5 padding falls to a Bleichenbacher padding oracle wherever a decryption error shows: use OAEP';
+
+const JCE_RSA_PKCS1 =
+  'RSA transformation with PKCS#1 v1.5 padding, which a bare "RSA" gets by default, falls to a Bleichenbacher padding oracle wherever a decryption error shows: use RSA/ECB/OAEPWithSHA-256AndMGF1Padding';
 
 const rule = (regex: RegExp, detail: string): LineRule => ({
   regex,
@@ -487,13 +490,13 @@ const RSA_PKCS1: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
   java: [
     rule(
       /\bCipher\s{0,4}\.\s{0,4}getInstance\s{0,16}\(\s{0,16}["']RSA(?:\/(?:ECB|NONE)\/PKCS1Padding)?["']/i,
-      RSA_PKCS1_ENCRYPTION
+      JCE_RSA_PKCS1
     ),
   ],
   kotlin: [
     rule(
       /\bCipher\s{0,4}\.\s{0,4}getInstance\s{0,16}\(\s{0,16}["']RSA(?:\/(?:ECB|NONE)\/PKCS1Padding)?["']/i,
-      RSA_PKCS1_ENCRYPTION
+      JCE_RSA_PKCS1
     ),
   ],
   python: [
