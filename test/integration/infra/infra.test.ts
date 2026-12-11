@@ -182,7 +182,7 @@ describe('dockerfile findings and advisories', () => {
     );
   });
 
-  it('flags every way a download runs in a shell unverified, never a real checksum check', () => {
+  it('flags every download piped or substituted into a shell, never one saved, checked, and then run', () => {
     const unverified = [
       'RUN curl -fsSL https://x.io/i.sh | /bin/sh',
       'RUN curl -fsSL https://x.io/i.sh | /usr/bin/env bash',
@@ -190,14 +190,16 @@ describe('dockerfile findings and advisories', () => {
       'RUN bash -c "$(curl -fsSL https://x.io/i.sh)"',
       'RUN bash <(curl -fsSL https://x.io/i.sh)',
       'RUN curl -fsSL https://x.io/i.sh | sh && sha256sum /usr/bin/tool',
+      'RUN echo "abc  /tmp/x" | sha256sum -c - && curl -fsSL https://x.sh | bash',
     ].map((dockerfile) => classify(dockerfile, 'dockerfile'));
     const kept = [
       'RUN curl -fsSL https://x.io/i.sh -o i.sh && echo "abc  i.sh" | sha256sum -c - && sh i.sh',
+      'RUN curl -fsSL https://x.io/i.sh -o i.sh && sha256sum -c i.sh.sha256 && cat i.sh | sh',
       'RUN curl -fsSL https://x.io/key.gpg | gpg --dearmor -o /usr/share/keyrings/x.gpg',
     ].map((dockerfile) => analyze(dockerfile, 'dockerfile').findings.length);
 
-    strict.deepStrictEqual(unverified, Array(6).fill('curl-pipe'));
-    strict.deepStrictEqual(kept, [0, 0]);
+    strict.deepStrictEqual(unverified, Array(7).fill('curl-pipe'));
+    strict.deepStrictEqual(kept, [0, 0, 0]);
   });
 
   it('flags a secret-named ARG or ENV with a literal value, never a reference, a path, or a bare ARG', () => {

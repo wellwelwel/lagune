@@ -75,8 +75,7 @@ const SHELL_STAGE =
 const SHELL_RUNS_DOWNLOAD =
   /\b(?:sh|bash|zsh|dash|ash)\s{1,16}-c\s{1,16}["']?\$\([^)]{0,400}\b(?:curl|wget)\b|\b(?:sh|bash|zsh|dash|ash|source)\s{1,16}<\(\s{0,16}(?:curl|wget)\b/;
 
-const VERIFIED =
-  /\b(?:sha(?:1|256|384|512)sum|shasum|b2sum)\b[^|;&]{0,200}\s(?:-c|--check)\b|\bgpg\b[^|;&]{0,200}\s--verify\b|\bcosign\s{1,8}verify(?:-blob)?\b|\bminisign\b[^|;&]{0,200}\s-V\b/i;
+const COMMAND_SEPARATOR = /&&|\|\||;/;
 
 const pipesDownloadIntoShell = (line: string): boolean =>
   line
@@ -92,10 +91,13 @@ export const hasCurlPipe = (content: string): boolean =>
   content
     .replace(/\\\s{0,16}\n/g, ' ')
     .split('\n')
-    .some(
-      (line) =>
-        (pipesDownloadIntoShell(line) || SHELL_RUNS_DOWNLOAD.test(line)) &&
-        !VERIFIED.test(line)
+    .some((line) =>
+      line
+        .split(COMMAND_SEPARATOR)
+        .some(
+          (command) =>
+            pipesDownloadIntoShell(command) || SHELL_RUNS_DOWNLOAD.test(command)
+        )
     );
 
 const finalImage = (content: string): string | null => {
