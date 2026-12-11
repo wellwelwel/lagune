@@ -19,6 +19,9 @@ const ACRONYM_JOINT = /([A-Z])([A-Z][a-z])/g;
 
 const SNAKE_JOINT = /_/g;
 
+const LITERAL_COMPARISON =
+  /[!=]==?\s{0,16}(?:(?:null|undefined|none|nil|nullptr|true|false|\d+)\b|''|"")|\b(?:null|undefined|none|nil|nullptr|true|false)\s{0,16}[!=]==?/gi;
+
 const PRNG_DETAIL =
   'insecure PRNG in a security context: use a cryptographically secure generator (secrets / SecureRandom / crypto rand)';
 
@@ -27,6 +30,9 @@ const wordsOf = (code: string): string =>
     .replace(CAMEL_JOINT, '$1 $2')
     .replace(ACRONYM_JOINT, '$1 $2')
     .replace(SNAKE_JOINT, ' ');
+
+const withoutLiteralComparisons = (content: string): string =>
+  content.replace(LITERAL_COMPARISON, ' ');
 
 const weakDetails = (language: LanguageId, content: string): string[] =>
   firedRules(content, weakCipherRulesOf(language), language);
@@ -56,7 +62,11 @@ const reviewDetails = (language: LanguageId, content: string): string[] => {
 
   return [
     ...firedRules(content, weakDigestRulesOf(language), language),
-    ...firedRules(content, timingRulesOf(language), language),
+    ...firedRules(
+      withoutLiteralComparisons(content),
+      timingRulesOf(language),
+      language
+    ),
     ...randomness,
   ];
 };

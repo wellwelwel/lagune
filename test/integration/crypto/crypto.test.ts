@@ -141,6 +141,33 @@ describe('analyze splits weak findings from review leads per language', () => {
     strict.strictEqual(result.review.length, 1);
   });
 
+  it('flags a variable-time signature comparison as review, never one against a literal', () => {
+    const compared: [string, LanguageId][] = [
+      ['if (signature !== expected) throw x', 'javascript'],
+      ['if signature == expected: ok()', 'python'],
+      ['if (signature.equals(expected)) ok();', 'java'],
+      ['if (signature == expected) {}', 'kotlin'],
+      ['if sig != nil && signature == want { }', 'go'],
+      ['if ($signature === $expected) {}', 'php'],
+      ['return signature == expected', 'ruby'],
+      ['if signature == expected {}', 'rust'],
+      ['if (signature == expected) {}', 'csharp'],
+      ['if (signature == expected) {}', 'cpp'],
+    ];
+    const verdicts = compared.map(([code, language]) =>
+      classify(code, language)
+    );
+    const literals = [
+      'if (signature === undefined) throw x',
+      'if (null === signature) throw x',
+      'if (hmac === null) ok()',
+      'if (digest.length === 32) ok()',
+    ].map((code) => analyzeFor('javascript', code).review.length);
+
+    strict.deepStrictEqual(verdicts, Array(compared.length).fill('review'));
+    strict.deepStrictEqual(literals, [0, 0, 0, 0]);
+  });
+
   it('flags single-DES in a non-ECB mode as weak (javascript)', () => {
     strict.strictEqual(
       classify("crypto.createCipheriv('des-cbc', k, iv)", 'javascript'),

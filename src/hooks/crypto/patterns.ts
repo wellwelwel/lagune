@@ -388,14 +388,14 @@ const WEAK_DIGEST: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
 const TIMING: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
   javascript: [
     rule(
-      /(?:===?)\s{0,16}[^=]{0,40}\b(?:hmac|digest|mac|tag)\b|\b(?:hmac|digest|mac|tag)\b[^=]{0,40}(?:===?)/i,
-      'timing-unsafe comparison of an hmac/digest/mac/tag: use crypto.timingSafeEqual'
+      /(?:===?)\s{0,16}[^=]{0,40}\b(?:hmac|digest|mac|tag|signature)\b|\b(?:hmac|digest|mac|tag|signature)\b[^=]{0,40}(?:===?)/i,
+      'timing-unsafe comparison of an hmac/digest/mac/tag/signature: use crypto.timingSafeEqual'
     ),
   ],
   python: [
     rule(
-      /(?:[=!]=)\s{0,16}[^=]{0,40}\b(?:hmac|hexdigest|digest)\b|\b(?:hmac|hexdigest|digest)\b[^=]{0,40}(?:[=!]=)/i,
-      'timing-unsafe comparison of a MAC/HMAC/digest: use hmac.compare_digest (or secrets.compare_digest)'
+      /(?:[=!]=)\s{0,16}[^=]{0,40}\b(?:hmac|hexdigest|digest|signature)\b|\b(?:hmac|hexdigest|digest|signature)\b[^=]{0,40}(?:[=!]=)/i,
+      'timing-unsafe comparison of a MAC/HMAC/digest/signature: use hmac.compare_digest (or secrets.compare_digest)'
     ),
   ],
   go: [
@@ -404,68 +404,68 @@ const TIMING: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       'timing-unsafe comparison of a MAC/digest/signature (bytes.Equal returns early on the first differing byte): use hmac.Equal or subtle.ConstantTimeCompare'
     ),
     rule(
-      /\w{0,24}(?:hmac|mac|digest)\s{0,16}[!=]=|[!=]=\s{0,16}\w{0,24}(?:hmac|mac|digest)\b/i,
-      'timing-unsafe equality of a MAC/digest (== / !=): use hmac.Equal or subtle.ConstantTimeCompare'
+      /\w{0,24}(?:hmac|mac|digest|signature)\s{0,16}[!=]=|[!=]=\s{0,16}\w{0,24}(?:hmac|mac|digest|signature)\b/i,
+      'timing-unsafe equality of a MAC/digest/signature (== / !=): use hmac.Equal or subtle.ConstantTimeCompare'
     ),
   ],
   java: [
     rule(
-      /\b(?:hmac|digest)\w{0,20}\s{0,4}\.equals\s{0,16}\(|\.equals\s{0,16}\([^)]{0,80}\b(?:hmac|digest)\b/i,
-      'non-constant-time comparison of an HMAC/digest (String.equals / Arrays.equals) leaks via timing: use MessageDigest.isEqual'
+      /\b(?:hmac|digest|signature)\w{0,20}\s{0,4}\.equals\s{0,16}\(|\.equals\s{0,16}\([^)]{0,80}\b(?:hmac|digest|signature)\b/i,
+      'non-constant-time comparison of an HMAC/digest/signature (String.equals / Arrays.equals) leaks via timing: use MessageDigest.isEqual'
     ),
   ],
   kotlin: [
     rule(
-      /(?:==|!=)\s{0,16}[^=;{}]{0,40}\b(?:hmac|digest|mac)\b|\b(?:hmac|digest|mac)\b\s{0,16}[^=;{}]{0,40}(?:==|!=)/i,
-      'timing-unsafe equality (== / !=) of a mac/hmac/digest: use MessageDigest.isEqual for a constant-time compare'
+      /(?:==|!=)\s{0,16}[^=;{}]{0,40}\b(?:hmac|digest|mac|signature)\b|\b(?:hmac|digest|mac|signature)\b\s{0,16}[^=;{}]{0,40}(?:==|!=)/i,
+      'timing-unsafe equality (== / !=) of a mac/hmac/digest/signature: use MessageDigest.isEqual for a constant-time compare'
     ),
     rule(
-      /\b(?:hmac|digest|mac)\b\s{0,16}\.\s{0,16}(?:contentEquals|equals)\s{0,16}\(|\b(?:contentEquals|equals|Arrays\.equals)\s{0,16}\([^)]{0,80}\b(?:hmac|digest|mac)\b/i,
-      'timing-unsafe byte comparison (equals / contentEquals / Arrays.equals) of a mac/hmac/digest: use MessageDigest.isEqual'
+      /\b(?:hmac|digest|mac|signature)\b\s{0,16}\.\s{0,16}(?:contentEquals|equals)\s{0,16}\(|\b(?:contentEquals|equals|Arrays\.equals)\s{0,16}\([^)]{0,80}\b(?:hmac|digest|mac|signature)\b/i,
+      'timing-unsafe byte comparison (equals / contentEquals / Arrays.equals) of a mac/hmac/digest/signature: use MessageDigest.isEqual'
     ),
   ],
   php: [
     rule(
-      /(?:===?)\s{0,16}\$?(?:hmac|digest)\b|\b(?:hmac|digest)\b\s{0,16}={2,3}(?!=)(?!\s{0,16}(?:true|false|null)\b)/i,
-      'timing-unsafe ==/=== comparison of an hmac/digest: use hash_equals()'
+      /(?:===?)\s{0,16}\$?(?:hmac|digest|signature)\b|\b(?:hmac|digest|signature)\b\s{0,16}={2,3}(?!=)(?!\s{0,16}(?:true|false|null)\b)/i,
+      'timing-unsafe ==/=== comparison of an hmac/digest/signature: use hash_equals()'
     ),
   ],
   ruby: [
     rule(
-      /(?:==|!=)\s{0,16}[^=\n]{0,40}(?:hmac|digest)\b|(?:hmac|digest)\b[^=\n]{0,40}(?:==|!=)/i,
-      'timing-unsafe == / != comparison of an hmac/digest: use Rack::Utils.secure_compare or OpenSSL.fixed_length_secure_compare'
+      /(?:==|!=)\s{0,16}[^=\n]{0,40}(?:hmac|digest|signature)\b|(?:hmac|digest|signature)\b[^=\n]{0,40}(?:==|!=)/i,
+      'timing-unsafe == / != comparison of an hmac/digest/signature: use Rack::Utils.secure_compare or OpenSSL.fixed_length_secure_compare'
     ),
   ],
   rust: [
     rule(
-      /[!=]=\s{0,16}[^=&|;{}]{0,40}\b(?:hmac|digest|mac|tag)\b|\b(?:hmac|digest|mac|tag)\b[^=&|;{}]{0,40}[!=]=/i,
-      'timing-unsafe == comparison of an hmac/digest/mac/tag, use subtle ct_eq (ConstantTimeEq) or Mac::verify_slice'
+      /[!=]=\s{0,16}[^=&|;{}]{0,40}\b(?:hmac|digest|mac|tag|signature)\b|\b(?:hmac|digest|mac|tag|signature)\b[^=&|;{}]{0,40}[!=]=/i,
+      'timing-unsafe == comparison of an hmac/digest/mac/tag/signature, use subtle ct_eq (ConstantTimeEq) or Mac::verify_slice'
     ),
   ],
   csharp: [
     rule(
-      /(?:==|!=)\s{0,16}[^=;]{0,40}\b(?:hmac|digest|mac|tag)\b|\b(?:hmac|digest|mac|tag)\b[^=!;]{0,40}(?:==|!=)/i,
-      'timing-unsafe ==/!= comparison of an hmac/digest/mac/tag: use CryptographicOperations.FixedTimeEquals'
+      /(?:==|!=)\s{0,16}[^=;]{0,40}\b(?:hmac|digest|mac|tag|signature)\b|\b(?:hmac|digest|mac|tag|signature)\b[^=!;]{0,40}(?:==|!=)/i,
+      'timing-unsafe ==/!= comparison of an hmac/digest/mac/tag/signature: use CryptographicOperations.FixedTimeEquals'
     ),
     rule(
-      /\b(?:hmac|digest|mac|tag)\b[^;=]{0,40}\.SequenceEqual\s{0,16}\(|\.SequenceEqual\s{0,16}\(\s{0,16}[^)]{0,60}\b(?:hmac|digest|mac|tag)\b/i,
-      'timing-unsafe SequenceEqual of an hmac/digest/mac/tag (short-circuits): use CryptographicOperations.FixedTimeEquals'
+      /\b(?:hmac|digest|mac|tag|signature)\b[^;=]{0,40}\.SequenceEqual\s{0,16}\(|\.SequenceEqual\s{0,16}\(\s{0,16}[^)]{0,60}\b(?:hmac|digest|mac|tag|signature)\b/i,
+      'timing-unsafe SequenceEqual of an hmac/digest/mac/tag/signature (short-circuits): use CryptographicOperations.FixedTimeEquals'
     ),
   ],
   c: [
     rule(
       /\b(?:memcmp|bcmp|strncmp|strcmp)\s{0,16}\([^;{]{0,160}(?:hmac|mac|digest|signature|tag)[^A-Za-z0-9]/i,
-      'variable-time comparison (memcmp/strcmp) of a MAC/HMAC/digest/tag leaks the secret through timing, use a constant-time compare like CRYPTO_memcmp'
+      'variable-time comparison (memcmp/strcmp) of a MAC/HMAC/digest/signature/tag leaks the secret through timing, use a constant-time compare like CRYPTO_memcmp'
     ),
   ],
   cpp: [
     rule(
-      /\b(?:std::)?memcmp\s{0,16}\([^;{}]{0,160}\b(?:hmac|digest|mac|tag)\b/i,
-      'timing-unsafe memcmp of a MAC/HMAC/digest/tag: use OpenSSL CRYPTO_memcmp or Crypto++ VerifyBufsEqual'
+      /\b(?:std::)?memcmp\s{0,16}\([^;{}]{0,160}\b(?:hmac|digest|mac|tag|signature)\b/i,
+      'timing-unsafe memcmp of a MAC/HMAC/digest/tag/signature: use OpenSSL CRYPTO_memcmp or Crypto++ VerifyBufsEqual'
     ),
     rule(
-      /\b(?:hmac|digest)\b[^;=<>().]{0,40}[=!]=|[=!]=[^;=<>().]{0,40}\b(?:hmac|digest)\b/i,
-      'timing-unsafe equality of an hmac/digest: use OpenSSL CRYPTO_memcmp or Crypto++ VerifyBufsEqual'
+      /\b(?:hmac|digest|signature)\b[^;=<>().]{0,40}[=!]=|[=!]=[^;=<>().]{0,40}\b(?:hmac|digest|signature)\b/i,
+      'timing-unsafe equality of an hmac/digest/signature: use OpenSSL CRYPTO_memcmp or Crypto++ VerifyBufsEqual'
     ),
   ],
 });
