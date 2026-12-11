@@ -20,9 +20,9 @@ export const runsAsRoot = (content: string): boolean => {
   return /^(?:root|0)\b/i.test(users[users.length - 1][1]);
 };
 
-const ARG_OR_ENV = /^[ \t]*(ARG|ENV)[ \t]+(.+)$/gim;
+const ARG_OR_ENV = /^(ARG|ENV)[ \t]/i;
 
-const ASSIGNMENT = /([\w.-]{1,128})=("[^"]*"|'[^']*'|\S+)/g;
+const ASSIGNMENT = /(?:^|[ \t])([\w.-]{1,128})=("[^"]*"|'[^']*'|[^\s"']\S*)/g;
 
 const LEGACY_ENV = /^([\w.-]{1,128})[ \t]+(\S.*)$/;
 
@@ -55,11 +55,17 @@ const declaredPairs = (keyword: string, rest: string): [string, string][] => {
 
 /** An ARG or ENV value stays in the image's history and config, readable by anyone who pulls the image */
 export const bakesSecretIntoImage = (content: string): boolean =>
-  [...content.matchAll(ARG_OR_ENV)].some((match) =>
-    declaredPairs(match[1], match[2]).some(([name, value]) =>
-      holdsLiteralSecret(name, value)
-    )
-  );
+  content.split('\n').some((line) => {
+    const instruction = line.trimStart();
+    const keyword = ARG_OR_ENV.exec(instruction);
+
+    return (
+      keyword !== null &&
+      declaredPairs(keyword[1], instruction.slice(4)).some(([name, value]) =>
+        holdsLiteralSecret(name, value)
+      )
+    );
+  });
 
 const DOWNLOADER = /\b(?:curl|wget)\b/;
 
