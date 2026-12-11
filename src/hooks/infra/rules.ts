@@ -37,7 +37,7 @@ export const RULES: Record<InfraKind, InfraRule[]> = deepFreeze({
       tag: 'secret-in-data',
       severity: 'finding',
       detail:
-        'a literal secret value in a resource attribute: use a variable or a secret store',
+        'a literal secret value in a resource attribute or a secret-named variable default: use a secret store',
       test: hasSecretInData,
     },
     {

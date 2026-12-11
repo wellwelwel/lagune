@@ -108,6 +108,19 @@ describe('terraform findings', () => {
     strict.strictEqual(readOnly.advisory.length, 1);
   });
 
+  it('flags a literal default on a secret-named variable, never one with no default or a reference', () => {
+    const literal =
+      'variable "db_password" {\n  sensitive = true\n  default   = "S3cr3tP4ss!xyz"\n}';
+    const kept = [
+      'variable "db_password" {\n  sensitive = true\n}',
+      'variable "region" {\n  default = "us-east-1-long"\n}',
+      'variable "api_token" {\n  default = "${var.other}"\n}',
+    ].map((tf) => analyze(tf, 'terraform').findings.length);
+
+    strict.strictEqual(classify(literal, 'terraform'), 'secret-in-data');
+    strict.deepStrictEqual(kept, [0, 0, 0]);
+  });
+
   it('flags a git module without a pinned ref', () => {
     strict.strictEqual(
       classify('source = "git::https://example.com/vpc.git"', 'terraform'),

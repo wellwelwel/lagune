@@ -188,5 +188,9 @@ export const grantsPublicRead = (content: string): boolean =>
 const SECRET_IN_DATA =
   /^[ \t]*[\w-]{0,64}(?:password|secret|token|api_key|access_key|client_secret|private_key)[ \t]*=[ \t]*"(?!\$\{)[^"]{6,4096}"/im;
 
+const SECRET_VARIABLE_DEFAULT =
+  /\bvariable\s{1,16}"[\w-]{0,64}(?:password|secret|token|api_key|access_key|client_secret|private_key)[\w-]{0,64}"\s{0,16}\{[^}]{0,500}\bdefault\s{0,16}=\s{0,16}"(?!\$\{)[^"]{6,4096}"/i;
+
 export const hasSecretInData = (content: string): boolean =>
-  SECRET_IN_DATA.test(content);
+  SECRET_IN_DATA.test(content) ||
+  SECRET_VARIABLE_DEFAULT.test(stripHclComments(content));
