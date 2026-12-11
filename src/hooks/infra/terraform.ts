@@ -83,11 +83,31 @@ const topLevelObjects = (list: string): string[] => {
 const INGRESS_OPENER =
   /(?:\bingress\b\s{0,16}=?\s{0,16}|dynamic\s{1,16}"ingress"\s{0,16}|"ingress"\s{0,16}:\s{0,16})([{[])/g;
 
+const INGRESS_RULE_RESOURCE =
+  /\bresource\s{1,16}"(aws_security_group_rule|aws_vpc_security_group_ingress_rule)"\s{1,16}"[^"]{0,200}"\s{0,16}\{/g;
+
+const INGRESS_TYPE = /\btype\s{0,16}=\s{0,16}["']ingress["']/;
+
+const ingressRuleResources = (stripped: string): string[] =>
+  [...stripped.matchAll(INGRESS_RULE_RESOURCE)].flatMap((match) => {
+    const body = balancedSpan(
+      stripped,
+      match.index + match[0].length - 1,
+      '{',
+      '}'
+    );
+
+    if (body === null) return [];
+    if (match[1] === 'aws_security_group_rule' && !INGRESS_TYPE.test(body))
+      return [];
+
+    return [body];
+  });
+
 /** Egress blocks are never extracted, so a safe-port CIDR and a sensitive port in separate blocks cannot combine into a false positive */
 const ingressRuleBodies = (content: string): string[] => {
   const stripped = stripHclComments(content);
-
-  return [...stripped.matchAll(INGRESS_OPENER)].flatMap((match) => {
+  const inline = [...stripped.matchAll(INGRESS_OPENER)].flatMap((match) => {
     const open = match[1];
     const start = match.index + match[0].length - 1;
     const block = balancedSpan(stripped, start, open, open === '{' ? '}' : ']');
@@ -96,6 +116,8 @@ const ingressRuleBodies = (content: string): string[] => {
 
     return open === '[' ? topLevelObjects(block) : [block];
   });
+
+  return [...inline, ...ingressRuleResources(stripped)];
 };
 
 const namesSensitivePort = (body: string): boolean =>

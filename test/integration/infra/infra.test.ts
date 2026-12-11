@@ -281,6 +281,21 @@ describe('terraform ingress is scoped per block and range-aware', () => {
     strict.strictEqual(analyze(tf, 'terraform').findings.length, 0);
   });
 
+  it('reads a standalone ingress rule resource, never an egress one or a safe port', () => {
+    const open = [
+      'resource "aws_security_group_rule" "ssh" {\n  type        = "ingress"\n  from_port   = 22\n  to_port     = 22\n  cidr_blocks = ["0.0.0.0/0"]\n}',
+      'resource "aws_vpc_security_group_ingress_rule" "ssh" {\n  from_port   = 22\n  to_port     = 22\n  ip_protocol = "tcp"\n  cidr_ipv4   = "0.0.0.0/0"\n}',
+      'resource "aws_vpc_security_group_ingress_rule" "all" {\n  ip_protocol = "-1"\n  cidr_ipv6   = "::/0"\n}',
+    ].map((tf) => classify(tf, 'terraform'));
+    const kept = [
+      'resource "aws_security_group_rule" "out" {\n  type        = "egress"\n  from_port   = 22\n  to_port     = 22\n  cidr_blocks = ["0.0.0.0/0"]\n}',
+      'resource "aws_vpc_security_group_ingress_rule" "web" {\n  from_port   = 443\n  to_port     = 443\n  cidr_ipv4   = "0.0.0.0/0"\n}',
+    ].map((tf) => analyze(tf, 'terraform').findings.length);
+
+    strict.deepStrictEqual(open, Array(3).fill('public-ingress'));
+    strict.deepStrictEqual(kept, [0, 0]);
+  });
+
   it('flags an ingress that opens every port (0-65535) to the world', () => {
     const tf = `resource "x" "y" {
   ingress {
