@@ -24,6 +24,56 @@ const MIN_LENGTH = 3;
 
 const MARK_REACH = 24;
 
+const ARGUMENTS_REACH = 400;
+
+const OPENERS = new Set(['(', '[', '{']);
+
+const CLOSERS = new Set([')', ']', '}']);
+
+const FLAG_CONSTANT =
+  /\b(?:re|Pattern|RegexOption|RegexOptions)\.(I|IGNORECASE|M|MULTILINE|S|DOTALL|CASE_INSENSITIVE|IGNORE_CASE|DOT_MATCHES_ALL|IgnoreCase|Multiline|Singleline)\b/g;
+
+const FLAG_OF_CONSTANT: ReadonlyMap<string, string> = new Map([
+  ['I', 'i'],
+  ['IGNORECASE', 'i'],
+  ['CASE_INSENSITIVE', 'i'],
+  ['IGNORE_CASE', 'i'],
+  ['IgnoreCase', 'i'],
+  ['M', 'm'],
+  ['MULTILINE', 'm'],
+  ['Multiline', 'm'],
+  ['S', 's'],
+  ['DOTALL', 's'],
+  ['DOT_MATCHES_ALL', 's'],
+  ['Singleline', 's'],
+]);
+
+const LINEAR_OPTION = /\bRegexOptions\.NonBacktracking\b/;
+
+const PCRE_MODIFIERS: ReadonlyMap<string, string> = new Map([
+  ['i', 'i'],
+  ['m', 'm'],
+  ['s', 's'],
+]);
+
+/** Ruby's `m` lets a dot match a line break, which JavaScript spells `s` */
+const RUBY_MODIFIERS: ReadonlyMap<string, string> = new Map([
+  ['i', 'i'],
+  ['m', 's'],
+]);
+
+const LITERAL_MODIFIERS: Partial<
+  Record<LanguageId, ReadonlyMap<string, string>>
+> = {
+  php: PCRE_MODIFIERS,
+  perl: PCRE_MODIFIERS,
+  elixir: PCRE_MODIFIERS,
+  ruby: RUBY_MODIFIERS,
+  crystal: RUBY_MODIFIERS,
+};
+
+const MODIFIER_LETTERS = /^[A-Za-z]{1,8}/;
+
 const LITERAL_MARKS: Partial<Record<LanguageId, LiteralMark>> = {
   clojure: { before: /#$/ },
   julia: { before: /(?:^|\W)r$/ },
@@ -55,12 +105,66 @@ const keep = (
   out.set(readingKey({ source, flags }), { source, flags });
 };
 
+const flagsOf = (letters: readonly string[]): string =>
+  [...new Set(letters)].toSorted().join('');
+
+const modifiersAfter = (
+  text: string,
+  from: number,
+  language: LanguageId
+): string => {
+  const modifiers = LITERAL_MODIFIERS[language];
+  const letters = MODIFIER_LETTERS.exec(text.slice(from))?.[0] ?? '';
+
+  if (modifiers === undefined) return '';
+
+  return flagsOf(
+    [...letters].flatMap((letter) => {
+      const flag = modifiers.get(letter);
+
+      return flag === undefined ? [] : [flag];
+    })
+  );
+};
+
+/** The rest of a call's arguments after the pattern, up to the parenthesis that closes the call */
+const restOfCall = (code: string, from: number): string => {
+  const limit = Math.min(code.length, from + ARGUMENTS_REACH);
+  let depth = 0;
+
+  for (let index = from; index < limit; index += 1) {
+    const char = code[index];
+
+    if (OPENERS.has(char)) depth += 1;
+    if (!CLOSERS.has(char)) continue;
+    if (depth === 0) return code.slice(from, index);
+
+    depth -= 1;
+  }
+
+  return code.slice(from, limit);
+};
+
+const flagsPassed = (rest: string): string =>
+  flagsOf(
+    [...rest.matchAll(FLAG_CONSTANT)].flatMap((match) => {
+      const flag = FLAG_OF_CONSTANT.get(match[1]);
+
+      return flag === undefined ? [] : [flag];
+    })
+  );
+
 const collectSlashLiterals = (
-  { text, tokens }: SourceReading,
+  { text, tokens, language }: SourceReading,
   out: Map<string, RegexCandidate>
 ): void => {
   for (const { kind, open, end, flags } of tokens)
-    if (kind === 'slash') keep(out, text.slice(open + 1, end), flags);
+    if (kind === 'slash')
+      keep(
+        out,
+        text.slice(open + 1, end),
+        flags === '' ? modifiersAfter(text, end + 1, language) : flags
+      );
 };
 
 /** A bundle on a single line pairs its quotes wrong for good after one literal the scan misreads */
@@ -95,7 +199,11 @@ const collectDelimitedStrings = (
 
       if (close === -1 || close >= end) break;
 
-      keep(out, text.slice(index + 1, close), '');
+      keep(
+        out,
+        text.slice(index + 1, close),
+        modifiersAfter(text.slice(0, end), close + 1, 'php')
+      );
       index = close;
     }
   }
@@ -110,8 +218,16 @@ const collectCallArguments = (
     for (const start of patternArgumentStarts(code, call)) {
       const literal = staticLiteralAt(code, start, language);
 
-      if (literal !== null)
-        keep(out, decodeLiteral(code, literal.open, literal.end, language), '');
+      if (literal === null) continue;
+
+      const rest = restOfCall(code, literal.next);
+
+      if (!LINEAR_OPTION.test(rest))
+        keep(
+          out,
+          decodeLiteral(code, literal.open, literal.end, language),
+          flagsPassed(rest)
+        );
     }
 };
 

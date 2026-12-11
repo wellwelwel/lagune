@@ -165,7 +165,7 @@ The scan reads these languages, keyed by file extension, each by its own rules s
 | 24  | **D**                       | `.d`                                                                                                         |
 | 25  | **Perl**                    | `.pl`, `.pm`                                                                                                 |
 
-**Go**'s `regexp` and **Rust**'s `regex` run on a linear-time engine that never backtracks, so the scan never fails a pattern they run. A **Rust** file that brings a backtracking library (`fancy_regex`, `pcre2`, `onig`) is judged like any other.
+The scan judges each pattern with the flags its code gives it: a literal's own flags or modifiers (**Ruby**'s `m` read as a dot that matches a line break), and the flag constants a call passes, such as `re.IGNORECASE`, `Pattern.CASE_INSENSITIVE`, `RegexOption.IGNORE_CASE`, or `RegexOptions.IgnoreCase`. **Go**'s `regexp`, **Rust**'s `regex`, and a **.NET** regex built with `RegexOptions.NonBacktracking` run on a linear-time engine that never backtracks, so the scan never fails a pattern they run. A **Rust** file that brings a backtracking library (`fancy_regex`, `pcre2`, `onig`) is judged like any other.
 
 :::note[Best-effort, not exhaustive]
 It reads source as text, so it cannot judge a pattern assembled at runtime, and a pattern spread across lines, hidden behind an alias, held in a list, passed through a function's parameter, or written in a form it does not recognize can slip past. Treat the sections as a strong starting point, not a complete inventory, and keep reading the code for what they cannot reach.

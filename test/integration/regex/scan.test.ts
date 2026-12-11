@@ -622,6 +622,26 @@ await describe('scan fails a string only on proof that it is a regular expressio
     ]);
   });
 
+  await it('carries the flags a call passes or a literal modifier sets, and leaves a NonBacktracking regex alone', async () => {
+    const { unsafe } = await scanFiles({
+      'A.java':
+        'Pattern p = Pattern.compile("^(a|A)+$", Pattern.CASE_INSENSITIVE);',
+      'a.kt': 'val r = Regex("^(a|A)+$", RegexOption.IGNORE_CASE)',
+      'B.cs': 'Regex r = new Regex("^(a|A)+$", RegexOptions.IgnoreCase);',
+      'c.py': 'C = re.compile(r"^(a|A)+$", flags=re.IGNORECASE)',
+      'a.php': '<?php\n$ok = preg_match("/^(a|A)+$/i", $x);',
+      'a.rb': 'r = /^(a|A)+$/i',
+      'plain.py': 'P = re.compile(r"^(a|A)+$")',
+      'N.cs':
+        'Regex r = new Regex("^(a|A)+$", RegexOptions.IgnoreCase | RegexOptions.NonBacktracking);',
+    });
+
+    strict.deepStrictEqual(
+      unsafe.map(({ file, flags }) => `${file}:${flags}`).toSorted(),
+      ['A.java:i', 'B.cs:i', 'a.kt:i', 'a.php:i', 'a.rb:i', 'c.py:i']
+    );
+  });
+
   await it('never fails a pattern a linear-time engine runs, only one a backtracking library runs', async () => {
     const { unsafe } = await scanFiles({
       'match.go': 'matched, _ := regexp.Match("^(\\\\w+\\\\s?)*$", data)',
