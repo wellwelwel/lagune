@@ -178,12 +178,6 @@ const DIRECT: RegexPatternCase[] = [
     '^(\\w+\\s?)*$',
   ],
   [
-    'a Go match',
-    'match.go',
-    'matched, _ := regexp.Match("^(\\\\w+\\\\s?)*$", data)',
-    '^(\\w+\\s?)*$',
-  ],
-  [
     'a C# split',
     'Split.cs',
     'var parts = Regex.Split(value, @"^(\\w+\\s?)*$");',
@@ -615,6 +609,20 @@ await describe('scan fails a string only on proof that it is a regular expressio
 
       strict.deepStrictEqual(sightings(unsafe), [`${file}:${source}`]);
     });
+
+  await it('never fails a pattern a linear-time engine runs, only one a backtracking library runs', async () => {
+    const { unsafe } = await scanFiles({
+      'match.go': 'matched, _ := regexp.Match("^(\\\\w+\\\\s?)*$", data)',
+      'linear.rs':
+        'use regex::Regex;\nlet words = Regex::new(r"^(\\w+\\s?)*$").unwrap();',
+      'backtracking.rs':
+        'use fancy_regex::Regex;\nlet words = Regex::new(r"^(\\w+\\s?)*$").unwrap();',
+    });
+
+    strict.deepStrictEqual(sightings(unsafe), [
+      'backtracking.rs:^(\\w+\\s?)*$',
+    ]);
+  });
 
   await it('lists a string as unconfirmed when its file compiles a value the scan cannot trace', async () => {
     const { unsafe, unconfirmed } = await scanFiles({

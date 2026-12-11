@@ -17,6 +17,7 @@ import { gitIgnoresOf } from '../../core/git/repository.js';
 import { SOURCE_FILTER } from '../../core/scan/filters.js';
 import { languageOf } from '../../core/scan/language.js';
 import { skippedCounts, walkTargetsWith } from '../../core/scan/walk.js';
+import { runsOnLinearEngine } from './engine.js';
 import {
   familyOf,
   reachingNames,
@@ -49,11 +50,15 @@ const extractFile = async (
   if (text === null) return null;
 
   const source = readSource(text, language);
+  const patterns = extractPatterns(source);
+  const compiled = runsOnLinearEngine(language, text)
+    ? { ...patterns, proven: [], bound: [] }
+    : patterns;
 
   return {
     file,
     language,
-    ...extractPatterns(source),
+    ...compiled,
     ...regexUsage(source),
   };
 };
