@@ -9,50 +9,46 @@
 
 ## What to look for
 
-### ReDoS (Regular expression Denial of Service)
+This terrain is **a regular expression**: one crafted input makes hang, one a validator trusts, and one built from input. An origin allowlist is `http-request`, a URL or host is `network`, a file extension is `upload`, and what a blocklist against an injection misses is its sink's specialization.
 
-On a crafted input, the pattern takes an exploding amount of time to match, stalling or overloading the system.
+### Deterministic pre-pass
 
-#### Start by mapping the workspace
+Call `lagune_read` with `command` set to `regex`, adding `--dir` or `--file` to `arguments` to narrow it. **Vulnerable regular expressions found** is proof. Patterns it **could not settle**, strings that **would be vulnerable**, and files with **dynamically built** patterns are leads, and a **static regex wrapped in a constructor** is style. For a pattern the scan cannot reach, set `arguments` to `["--pattern", "<PATTERN>"]`, adding `"--flags", "<FLAGS>"` with the flags the code gives it. `--limit` sets the quantifier ceiling (default 25).
 
-Begin every ReDoS pass with the deterministic scanner. Call `lagune_read` with `command` set to `regex` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file.
+### ReDoS
 
-- `--dir` and `--file` repeat to scan several targets at once.
-- The header `Vulnerable regular expressions found:` **is the `unsafe` verdict for every pattern beneath it**, so each is a closed finding. Each pattern is followed, in parentheses, by why it is unsafe, the scope it shows in (`search` or `whole match`) when it has one, and the flags it runs with when it has any.
-- The header `Regular expressions the analysis could not settle (review manually):` lists the patterns that read `undetermined`.
-- The header `Strings that would be vulnerable as regular expressions (unconfirmed, review manually):` lists the strings that read `unsafe` as a pattern while nothing the scan read proves the code compiles them: their name only suggests a pattern, or their file builds a regular expression from a value the scan could not trace.
-- The scan is best-effort, so keep reading the code for what it cannot reach: a pattern built across lines, one hidden behind an alias, or one that reaches a regular expression only through a list, a function's parameter, or a library the scan does not know.
+Crafted input hangs a backtracking engine on nested quantifiers (`(a+)+`), overlapping alternatives (`(\w|\d)+`), adjacent runs (`\d+\d+`), a run that consumes its own delimiter (`<([^>]*)>`), an unanchored run (`\s+$`), or a bounded repetition repeated. The scan misses a pattern assembled across lines or reached through an alias, a list, a parameter, or a library it does not know, one in a file it does not read (a JSON Schema `pattern`), and a flag held in a variable or given to a pattern held in one. Verbose mode `(?x)`, an atomic group, or a possessive quantifier reads `invalid regex` and drops out of the scan: judge it by hand. A pattern only a linear-time engine runs is not a finding.
 
-#### How to check a pattern the scan missed
+Safer shapes, where they fit:
 
-Use `--pattern` only for a pattern the scan could not reach: call `lagune_read` with `command` set to `regex` and `arguments` set to `["--pattern", "<PATTERN>"]`.
+- **Rewrite it until `--pattern` reads `safe`**, with one way to match each input (`<([^<>]*)>`) and a small `{min,max}` over `.*`, `.+`, or `{1,}`.
+- **Run it on a linear-time engine** with no backtracking fallback: RE2 or **.NET**'s `RegexOptions.NonBacktracking`.
 
-- `--pattern` cannot combine with `--file` or `--dir`.
-- Repeat `--pattern` to check several at once, one verdict printed per pattern, in order.
-- `--flags` gives every `--pattern` in the call the flags it runs with, such as `["--flags", "im"]`. Flags change which characters a pattern matches, so check a pattern with the flags it carries in the code.
-- `--limit` sets a custom repetition limit (a non-negative integer) for patterns with many small repeats. It applies to every `--pattern` in the call, and to a scan, such as `["--pattern", "<PATTERN>", "--limit", "<LIMIT>"]`.
+Does not close it: anchoring a pattern that keeps the repetition (`^(a+)+$`), a length cap, or a timer or `Promise.race` around a synchronous **JavaScript** match.
 
-#### How to read the verdict
+### Validator a crafted value passes
 
-Scan and `--pattern` report the same verdict: a pattern the scan lists already carries it, and a `--pattern` check prints exactly one of four words:
+A pattern that decides what to accept or select lets a crafted value through:
 
-- **`safe`**: the pattern is not ReDoS-prone by this check. It passes.
-- **`unsafe`**: the pattern is ReDoS-prone: some crafted input makes its matching work grow exponentially or polynomially with the input's length, through repetitions that can trade characters, a run the search rescans from every starting position, or a bounded repetition that multiplies its paths. So is a pattern with more quantifiers than the repetition limit allows. Always treat it as a real risk, without exception.
-- **`undetermined`**: the analysis reached its work cap before it could settle the pattern, which leaves it neither `safe` nor `unsafe`.
-- **`invalid regex`**: the pattern did not parse.
+- **No anchor, or a call that matches part of the value**, such as **Python**'s `re.match`, or an alternation outside its anchors (`^name|price$`).
+- **A `$` that admits a trailing newline**, as in **Python**, **PHP**, **Java**, and **.NET**, or a `^` and `$` that anchor a line, under the `m` flag and always in **Ruby**.
+- **An unescaped dot** (`@staff.acme.com$`).
+- **A range across cases** that holds punctuation (`[A-z]`).
+- **Input joined into a pattern unescaped**, such as `new RegExp(query)` or a **MongoDB** `$regex` from the request.
+- **`\d` or `\w` where they match non-ASCII**, as in **Python** 3 and **.NET**: write `[0-9]`, or set `re.ASCII` or `RegexOptions.ECMAScript`.
+- **A `g` or `y` flag on a regex reused in `.test()`**, which passes a value it refused once: drop the flag.
+- **A truthiness test on `preg_match`**, which returns `false` in **PHP** on an error, such as its backtrack or JIT limit: refuse on `false`, comparing with `=== 1` or `=== 0`.
 
-The hook exits non-zero when any pattern reads `unsafe`, and exits zero for `safe`, `undetermined`, `invalid regex`, and a clean scan.
+Not a finding: a whole-value call (`re.fullmatch`, **Java**'s `matches()`) without anchors, a dot inside a class (`[.]`), and no anchor where the pattern finds, replaces, or checks for a part, such as a password's digit.
 
-#### Common safer shapes
+Safer shapes, where they fit:
 
-- **Anchor it when it fits.** Add `^` at the start and `$` at the end when the pattern is meant to match the whole input.
-- **Reshape it for a linear engine when one fits.** Prefer a form with nothing to backtrack over (for example a negated class `"([^"]*)"` instead of `"(.*?)"`).
-- **Bound the repetition.** Prefer a small fixed range `{min,max}` (for example `\d{1,3}`) over an open-ended `.*`, `.+`, or `{1,}`.
-- **Keep a run off its own delimiter.** A run that can also consume the character that opens it restarts its scan at every repeat of that character, so exclude it (for example `<([^<>]*)>` instead of `<([^>]*)>`).
-- **Cap the input length** the pattern runs against, as a further guard.
-- **When possible, avoid building the pattern at runtime.** Prefer a literal, fixed pattern over assembling one from variables or untrusted input.
+- **Match the whole value**, with a whole-value call or `\A` and `\z` (`^` and `$` without `m` in **JavaScript** and **Go**) around the pattern, any alternation grouped inside.
+- **Keep input out of the pattern**: a fixed pattern, input escaped by a vetted function for the engine that runs it, a comparison without a regex, or a linear-time engine for a pattern the user must write.
+
+Does not close it: `\Z` outside **Python**, `re.match` with `$`, a hand-rolled escape or one for another engine (`RegExp.escape` before a **MongoDB** `$regex`), or a `try` around compiling the input.
 
 ## How to act on the result
 
-- **In detect (detection):** an `unsafe` pattern is a finding. Describe it in plain language: what it is (a regular expression that can be made to hang on crafted input), why it matters (a denial-of-service risk), and the evidence (the function or area where the pattern lives). It flows through detect's normal steps and is tracked like any other finding. An `undetermined` pattern is not a finding on its own: read it by hand, and record it as one only when that reading shows it is ReDoS-prone. An unconfirmed string is not a finding on its own either: follow it through the code, and record it as one only when the code compiles it as a regular expression.
-- **In verify (proof):** the regex control holds only when the verdict is `safe`. An `unsafe` or `undetermined` verdict means the risk is not closed: record it as such and point back to harden.
+- **In detect (detection):** each proven entry is a finding, and each lead is one once the code confirms it: you read the pattern as ReDoS-prone, the code compiles the string, or the pattern takes input. A validator is one once you can name a value it admits but was meant to refuse.
+- **In verify (proof):** a control holds once its block's safer shape is in place and none of the block's forms or decoys remains. For ReDoS, `--pattern` with the code's flags must read the pattern as the code now builds it `safe`, unless a linear-time engine runs it or the checker cannot parse it.
