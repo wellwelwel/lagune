@@ -128,6 +128,24 @@ describe('github-actions findings and advisories', () => {
     strict.strictEqual(classify(wf, 'github-actions'), 'safe');
   });
 
+  it('flags github.head_ref in a run block and an event field in a github-script body, never one mapped into env', () => {
+    const headRef = 'run: echo "${{ github.head_ref }}"';
+    const githubScript = `- uses: actions/github-script@0123456789abcdef0123456789abcdef01234567
+  with:
+    script: |
+      const title = "\${{ github.event.issue.title }}"`;
+    const mapped = `env:
+  BRANCH: \${{ github.head_ref }}
+run: echo "$BRANCH"`;
+
+    strict.strictEqual(classify(headRef, 'github-actions'), 'script-injection');
+    strict.strictEqual(
+      classify(githubScript, 'github-actions'),
+      'script-injection'
+    );
+    strict.strictEqual(analyze(mapped, 'github-actions').findings.length, 0);
+  });
+
   it('flags permissions: write-all', () => {
     strict.strictEqual(
       classify('permissions: write-all', 'github-actions'),

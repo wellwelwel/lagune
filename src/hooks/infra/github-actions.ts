@@ -1,15 +1,20 @@
 const EVENT_EXPRESSION = /\$\{\{\s{0,16}github\.event\.([^}]{0,400})\}\}/gi;
 
+const HEAD_REF_EXPRESSION =
+  /\$\{\{[^}]{0,200}\bgithub\.head_ref\b[^}]{0,200}\}\}/i;
+
 const UNTRUSTED_EVENT_FIELD =
   /title|body|message|name|email|label|ref|head_ref|comment|description|author|default_branch/i;
 
-/** Scoped to `run:` bodies, so GitHub's own mitigation (a `github.event` value mapped into `env:` and read as `$VAR`) is not flagged */
-const runStepBodies = (content: string): string[] => {
+/** Scoped to the bodies a step executes, a `run:` shell or a `script:` such as `actions/github-script` takes, so GitHub's own mitigation (a `github.event` value mapped into `env:` and read as `$VAR`) is not flagged */
+const executedBodies = (content: string): string[] => {
   const lines = content.split('\n');
   const bodies: string[] = [];
 
   for (let index = 0; index < lines.length; index += 1) {
-    const match = /^(\s*)(?:-\s{0,4})?run\s{0,16}:(.*)$/.exec(lines[index]);
+    const match = /^(\s*)(?:-\s{0,4})?(?:run|script)\s{0,16}:(.*)$/.exec(
+      lines[index]
+    );
 
     if (match === null) continue;
 
@@ -37,12 +42,13 @@ const runStepBodies = (content: string): string[] => {
 };
 
 const interpolatesUntrustedField = (body: string): boolean =>
+  HEAD_REF_EXPRESSION.test(body) ||
   [...body.matchAll(EVENT_EXPRESSION)].some((match) =>
     UNTRUSTED_EVENT_FIELD.test(match[1])
   );
 
 export const hasScriptInjection = (content: string): boolean =>
-  runStepBodies(content).some(interpolatesUntrustedField);
+  executedBodies(content).some(interpolatesUntrustedField);
 
 export const hasUnpinnedUses = (content: string): boolean =>
   content.split('\n').some((line) => {

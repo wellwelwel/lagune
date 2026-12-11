@@ -35,7 +35,7 @@ npx lagune read infra --kind dockerfile --pattern 'FROM node:20'    # => mutable
   </TabItem>
 </Tabs>
 
-The scan prints up to two sections. **Infrastructure risks found** exits non-zero and holds the decidable defects (a `0.0.0.0/0` ingress on a sensitive port, a wildcard IAM statement, a manifest secret, `encrypted = false`, an unpinned git module, an image that explicitly runs as root, a `curl | sh`, a CI script injection, `permissions: write-all`). **Infrastructure hardening advisories** does not change the exit code (a mutable base tag, a tag-pinned action). A clean run prints `no infrastructure risks found`.
+The scan prints up to two sections. **Infrastructure risks found** exits non-zero and holds the decidable defects (a `0.0.0.0/0` ingress on a sensitive port, a wildcard IAM statement, a manifest secret, `encrypted = false`, an unpinned git module, an image that explicitly runs as root, a `curl | sh`, a CI script injection, which is an untrusted event field or `github.head_ref` in a `run:` or `script:` body, `permissions: write-all`). **Infrastructure hardening advisories** does not change the exit code (a mutable base tag, a tag-pinned action). A clean run prints `no infrastructure risks found`.
 
 ## How to read the verdict
 

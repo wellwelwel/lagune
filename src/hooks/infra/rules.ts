@@ -74,7 +74,8 @@ export const RULES: Record<InfraKind, InfraRule[]> = deepFreeze({
     {
       tag: 'script-injection',
       severity: 'finding',
-      detail: 'untrusted github.event field interpolated into a run: block',
+      detail:
+        'untrusted github.event field or github.head_ref interpolated into a run: or script: body',
       test: hasScriptInjection,
     },
     {
