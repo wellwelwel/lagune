@@ -2,6 +2,12 @@ import type { LanguageId, LineRule } from '../../types/scan.js';
 import { deepFreeze } from '../../core/collections.js';
 import { isLanguageIn, languagesOf } from '../../core/scan/language.js';
 
+const JCE_TRANSFORMATION_WITHOUT_MODE =
+  /\bCipher\s{0,4}\.\s{0,4}getInstance\s{0,16}\(\s{0,16}["'](?:AES(?:_(?:128|192|256))?|Camellia|ARIA|SEED|SM4)["']/i;
+
+const JCE_DEFAULT_ECB =
+  'cipher transformation with no mode: the default provider runs it as ECB, so identical plaintext blocks leak as identical ciphertext, name an authenticated mode such as AES/GCM/NoPadding';
+
 const rule = (regex: RegExp, detail: string): LineRule => ({
   regex,
   detail,
@@ -71,6 +77,7 @@ const WEAK_CIPHER: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       /["'](?:AES|DESede|DES|Blowfish|Camellia|SEED|ARIA|RC2|TripleDES)\/ECB\b/i,
       'ECB cipher mode: identical plaintext blocks leak as identical ciphertext, use AES/GCM (or AES/CBC with an authenticated tag)'
     ),
+    rule(JCE_TRANSFORMATION_WITHOUT_MODE, JCE_DEFAULT_ECB),
   ],
   kotlin: [
     rule(
@@ -81,6 +88,7 @@ const WEAK_CIPHER: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       /["'](?:AES|DESede|TripleDES|3DES|DES|Blowfish|RC2|RC5|RC6|Camellia|SEED|ARIA|IDEA|CAST5|Twofish)\/ECB\b/i,
       'ECB cipher mode leaks plaintext structure regardless of the underlying block cipher: use AES-GCM (or CBC with a random IV)'
     ),
+    rule(JCE_TRANSFORMATION_WITHOUT_MODE, JCE_DEFAULT_ECB),
   ],
   php: [
     rule(
