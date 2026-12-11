@@ -141,31 +141,43 @@ describe('analyze splits weak findings from review leads per language', () => {
     strict.strictEqual(result.review.length, 1);
   });
 
-  it('flags a variable-time signature comparison as review, never one against a literal', () => {
+  it('flags a variable-time comparison of a watched name, alone or inside a compound name, never one against a literal', () => {
     const compared: [string, LanguageId][] = [
       ['if (signature !== expected) throw x', 'javascript'],
+      ['if (expectedSignature !== providedSignature) throw x', 'javascript'],
+      ['if (receivedHmac === expectedHmac) ok()', 'javascript'],
       ['if signature == expected: ok()', 'python'],
+      ['if expected_signature == signature_header: ok()', 'python'],
       ['if (signature.equals(expected)) ok();', 'java'],
-      ['if (signature == expected) {}', 'kotlin'],
+      ['if (expectedSignature.equals(given)) ok();', 'java'],
+      ['if (expectedMac != got) {}', 'kotlin'],
       ['if sig != nil && signature == want { }', 'go'],
-      ['if ($signature === $expected) {}', 'php'],
+      ['if ($expectedSignature === $given) {}', 'php'],
       ['return signature == expected', 'ruby'],
       ['if signature == expected {}', 'rust'],
-      ['if (signature == expected) {}', 'csharp'],
+      ['if (expectedSignature == given) {}', 'csharp'],
+      ['if (memcmp(computed_mac, expected, 32) == 0) {}', 'c'],
       ['if (signature == expected) {}', 'cpp'],
+    ];
+    const ignored: [string, LanguageId][] = [
+      ['if (signature === undefined) throw x', 'javascript'],
+      ['if (null === signature) throw x', 'javascript'],
+      ['if (hmac === null) ok()', 'javascript'],
+      ['if (digest.length === 32) ok()', 'javascript'],
+      ['if (el.tagName === "INPUT") ok()', 'javascript'],
+      ['if (stage === next) ok()', 'javascript'],
+      ['if (CRYPTO_memcmp(mac, expected, 32) == 0) {}', 'c'],
+      ['if (sodium_memcmp(mac, expected, 32) == 0) {}', 'c'],
     ];
     const verdicts = compared.map(([code, language]) =>
       classify(code, language)
     );
-    const literals = [
-      'if (signature === undefined) throw x',
-      'if (null === signature) throw x',
-      'if (hmac === null) ok()',
-      'if (digest.length === 32) ok()',
-    ].map((code) => analyzeFor('javascript', code).review.length);
+    const leads = ignored.map(
+      ([code, language]) => analyzeFor(language, code).review.length
+    );
 
     strict.deepStrictEqual(verdicts, Array(compared.length).fill('review'));
-    strict.deepStrictEqual(literals, [0, 0, 0, 0]);
+    strict.deepStrictEqual(leads, Array(ignored.length).fill(0));
   });
 
   it('flags RSA with no padding as weak and RSA encryption with PKCS#1 v1.5 as review, never a signature', () => {

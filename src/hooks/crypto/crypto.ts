@@ -26,7 +26,19 @@ const ACRONYM_JOINT = /([A-Z])([A-Z][a-z])/g;
 const SNAKE_JOINT = /_/g;
 
 const LITERAL_COMPARISON =
-  /[!=]==?\s{0,16}(?:(?:null|undefined|none|nil|nullptr|true|false|\d+)\b|''|"")|\b(?:null|undefined|none|nil|nullptr|true|false)\s{0,16}[!=]==?/gi;
+  /[!=]==?\s{0,16}(?:(?:null|undefined|none|nil|nullptr|true|false|\d+)\b|'[^'\n]{0,80}'|"[^"\n]{0,80}")|(?:\b(?:null|undefined|none|nil|nullptr|true|false)\b|'[^'\n]{0,80}'|"[^"\n]{0,80}")\s{0,16}[!=]==?/gi;
+
+const COMPARED_NAME_INSIDE_CAMEL =
+  /([a-z\d])(Hmac|HMAC|Hexdigest|Digest|Mac|MAC|Tag|Signature)(?![a-z])/g;
+
+const COMPARED_NAME_BEFORE_CAMEL =
+  /\b(hmac|hexdigest|digest|mac|tag|signature)(?=[A-Z])/g;
+
+const COMPARED_NAME_AFTER_SNAKE =
+  /_(?=(?:hmac|hexdigest|digest|mac|tag|signature)(?![a-z\d]))/gi;
+
+const COMPARED_NAME_BEFORE_SNAKE =
+  /\b(hmac|hexdigest|digest|mac|tag|signature)_/gi;
 
 const PRNG_DETAIL =
   'insecure PRNG in a security context: use a cryptographically secure generator (secrets / SecureRandom / crypto rand)';
@@ -39,6 +51,13 @@ const wordsOf = (code: string): string =>
 
 const withoutLiteralComparisons = (content: string): string =>
   content.replace(LITERAL_COMPARISON, ' ');
+
+const comparedNamesApart = (content: string): string =>
+  content
+    .replace(COMPARED_NAME_INSIDE_CAMEL, '$1 $2')
+    .replace(COMPARED_NAME_BEFORE_CAMEL, '$1 ')
+    .replace(COMPARED_NAME_AFTER_SNAKE, ' ')
+    .replace(COMPARED_NAME_BEFORE_SNAKE, '$1 ');
 
 const weakDetails = (language: LanguageId, content: string): string[] =>
   firedRules(content, weakCipherRulesOf(language), language);
@@ -69,7 +88,7 @@ const reviewDetails = (language: LanguageId, content: string): string[] => {
   return [
     ...firedRules(content, weakDigestRulesOf(language), language),
     ...firedRules(
-      withoutLiteralComparisons(content),
+      comparedNamesApart(withoutLiteralComparisons(content)),
       timingRulesOf(language),
       language
     ),
