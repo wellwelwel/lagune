@@ -1,7 +1,8 @@
 const EVENT_EXPRESSION = /\$\{\{\s{0,16}github\.event\.([^}]{0,400})\}\}/gi;
 
-const HEAD_REF_EXPRESSION =
-  /\$\{\{[^}]{0,200}\bgithub\.head_ref\b[^}]{0,200}\}\}/i;
+const EXPRESSION = /\$\{\{([^}]{0,400})\}\}/g;
+
+const HEAD_REF = /\bgithub\.head_ref\b/i;
 
 const UNTRUSTED_EVENT_FIELD =
   /title|body|message|name|email|label|ref|head_ref|comment|description|author|default_branch/i;
@@ -42,7 +43,7 @@ const executedBodies = (content: string): string[] => {
 };
 
 const interpolatesUntrustedField = (body: string): boolean =>
-  HEAD_REF_EXPRESSION.test(body) ||
+  [...body.matchAll(EXPRESSION)].some((match) => HEAD_REF.test(match[1])) ||
   [...body.matchAll(EVENT_EXPRESSION)].some((match) =>
     UNTRUSTED_EVENT_FIELD.test(match[1])
   );

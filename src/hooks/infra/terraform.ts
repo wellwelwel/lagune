@@ -247,9 +247,29 @@ export const grantsPublicRead = (content: string): boolean =>
 const SECRET_IN_DATA =
   /^[ \t]*[\w-]{0,64}(?:password|secret|token|api_key|access_key|client_secret|private_key)[ \t]*=[ \t]*"(?!\$\{)[^"]{6,4096}"/im;
 
-const SECRET_VARIABLE_DEFAULT =
-  /\bvariable\s{1,16}"[\w-]{0,64}(?:password|secret|token|api_key|access_key|client_secret|private_key)[\w-]{0,64}"\s{0,16}\{[^}]{0,500}\bdefault\s{0,16}=\s{0,16}"(?!\$\{)[^"]{6,4096}"/i;
+const VARIABLE_BLOCK = /\bvariable\s{1,16}"([\w-]{1,128})"\s{0,16}\{/g;
+
+const SECRET_NAME =
+  /password|secret|token|api_key|access_key|client_secret|private_key/i;
+
+const LITERAL_DEFAULT = /\bdefault\s{0,16}=\s{0,16}"(?!\$\{)[^"]{6,4096}"/;
+
+const hasSecretVariableDefault = (content: string): boolean => {
+  const stripped = stripHclComments(content);
+
+  return [...stripped.matchAll(VARIABLE_BLOCK)].some((match) => {
+    if (!SECRET_NAME.test(match[1])) return false;
+
+    const block = balancedSpan(
+      stripped,
+      match.index + match[0].length - 1,
+      '{',
+      '}'
+    );
+
+    return block !== null && LITERAL_DEFAULT.test(block);
+  });
+};
 
 export const hasSecretInData = (content: string): boolean =>
-  SECRET_IN_DATA.test(content) ||
-  SECRET_VARIABLE_DEFAULT.test(stripHclComments(content));
+  SECRET_IN_DATA.test(content) || hasSecretVariableDefault(content);
