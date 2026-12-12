@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.23.1](https://github.com/wellwelwel/lagune/compare/v0.23.0...v0.23.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **catalog:** resolve `secret` false positives ([b2b8b8c](https://github.com/wellwelwel/lagune/commit/b2b8b8c115cc5f80015a01c0a4ee9a158f2cc38a))
+* **catalog:** stop calling a crypto key read from the environment exposed ([35761de](https://github.com/wellwelwel/lagune/commit/35761de74b1370815164e56b5cadf4c55e9b3675))
+* **interpreter:** lead only real child_process imports and exec calls that may reach a shell ([24350ca](https://github.com/wellwelwel/lagune/commit/24350ca575da4e46c7cb2ab89e05a66dd14d58d9))
+
 ## [0.23.0](https://github.com/wellwelwel/lagune/compare/v0.22.0...v0.23.0) (2026-12-12)
 
 
