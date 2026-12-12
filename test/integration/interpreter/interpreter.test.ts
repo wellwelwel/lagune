@@ -21,6 +21,7 @@ describe('classify flags dynamic-execution sinks per language as careful', () =>
     ['eval(x)', 'javascript'],
     ['new Function("x")', 'javascript'],
     ['child_process.exec(cmd)', 'javascript'],
+    ['spawn(cmd, { shell: true })', 'javascript'],
     ['vm.runInNewContext(s)', 'javascript'],
     ['setTimeout("code", 0)', 'javascript'],
     ['require(name)', 'javascript'],
@@ -54,12 +55,35 @@ describe('classify flags a YAML load only when no safe loader guards it', () => 
     ['yaml.load(stream)', 'python'],
     ['yaml.load(stream, Loader=yaml.FullLoader)', 'python'],
     ['yaml.unsafe_load(stream)', 'python'],
+    ['yaml.full_load(stream)', 'python'],
+    ['yaml.load_all(stream, Loader=yaml.Loader)', 'python'],
+    ['yaml.unsafe_load_all(stream)', 'python'],
+    [
+      'yaml.load(blob, Loader=yaml.Loader)  # nosec B506: SafeLoader rejects python tags',
+      'python',
+    ],
+    [
+      'yaml.load(body, Loader=yaml.Loader), yaml.load(base, Loader=yaml.SafeLoader)',
+      'python',
+    ],
+    [
+      'yaml.load(stream, Loader=yaml.Loader if trusted else yaml.SafeLoader)',
+      'python',
+    ],
+    ['yaml.load(\n    open(path),\n    Loader=yaml.Loader,\n)', 'python'],
+    [
+      'yaml.load(\n  a,\n  b,\n  c,\n  d,\n  e,\n  Loader=yaml.SafeLoader,\n)',
+      'python',
+    ],
   ]);
   expectAll('safe', [
     ['yaml.load(stream, Loader=yaml.SafeLoader)', 'python'],
     ['yaml.load(stream, yaml.CSafeLoader)', 'python'],
+    ['yaml.load(stream, Loader=yaml.CBaseLoader)', 'python'],
     ['yaml.load(request.get_data(), Loader=yaml.SafeLoader)', 'python'],
     ['yaml.load(open(path), Loader=yaml.SafeLoader)', 'python'],
+    ['yaml.load(\n    open(path),\n    Loader=yaml.SafeLoader,\n)', 'python'],
+    ['yaml.load_all(stream, Loader=yaml.SafeLoader)', 'python'],
     ['yaml.safe_load(stream)', 'python'],
   ]);
 });
@@ -96,6 +120,15 @@ describe('analyze routes every sink to review and leaves findings empty', () => 
 
     strict.strictEqual(review.length, 1);
     strict(!review[0].includes('runs a shell command'));
+  });
+
+  it('calls a child_process call with shell: true a shell command', () => {
+    const { review } = analyze(
+      'run.js',
+      'import { spawn } from "node:child_process";\nspawn(cmd, { shell: true });'
+    );
+
+    strict(review.some((detail) => detail.includes('runs a shell command')));
   });
 
   it('reports nothing for an unrecognized extension', () => {

@@ -1,6 +1,11 @@
 import type { JwtPin, JwtSource, JwtVerdict } from '../../types/hooks/jwt.js';
 import type { FileAnalysis, LanguageId } from '../../types/scan.js';
-import { codeLines, commentSpec } from '../../core/scan/lines.js';
+import {
+  argumentsOf,
+  codeLines,
+  commentSpec,
+  windowFrom,
+} from '../../core/scan/lines.js';
 import { EMPTY_ANALYSIS, forDetectedLanguage } from '../../core/scan/scope.js';
 import {
   disableIsStandalone,
@@ -22,8 +27,6 @@ const HEADER_ALGORITHM =
 /** An `alg` read from a value the file does not tie to the token, such as a key or a config */
 const ALGORITHM_READ =
   /(?:\.|->)\s{0,4}alg\b|\[\s{0,4}["']alg["']|\.get\(\s{0,4}["']alg["']/;
-
-const WINDOW = 6;
 
 /** A name bound by `const`, `let`, or `var`, or assigned at the start of a line, as Python, Ruby, and Go (`:=`) write it */
 const DECLARATION =
@@ -49,9 +52,6 @@ const NAME = /^([A-Za-z_$][\w$]{0,128})$/;
 const LIST_LITERAL =
   /^[^=\n]{0,200}=\s{0,16}(?:\[\]string\s{0,4})?[([{]([^\])}]{0,200})/;
 
-const OPENERS = new Set(['(', '[', '{']);
-const CLOSERS = new Set([')', ']', '}']);
-
 const QUOTES = new Set(['"', "'", '`']);
 
 const PIN_PRECEDENCE: readonly JwtPin[] = ['unsafe', 'sound', 'unresolved'];
@@ -63,39 +63,10 @@ const UNSAFE_DETAIL =
 const DISABLED_DETAIL =
   'JWT signature verification is disabled: the token is trusted without checking its signature';
 
-const windowFrom = (lines: readonly string[], index: number): string =>
-  lines.slice(index, Math.min(lines.length, index + WINDOW)).join('\n');
-
 const lineFrom = (text: string, start: number): string => {
   const end = text.indexOf('\n', start);
 
   return end === -1 ? text.slice(start) : text.slice(start, end);
-};
-
-/** The arguments of the first call the window opens, split at its own commas: all of them when the call closes inside the window, or those completed before it ends */
-const argumentsOf = (window: string, call: RegExp): string[] => {
-  const match = call.exec(window);
-
-  if (match === null) return [];
-
-  const items: string[] = [];
-  let from = match.index + match[0].length;
-  let depth = 0;
-
-  for (let index = from; index < window.length; index += 1) {
-    const char = window[index];
-
-    if (OPENERS.has(char)) depth += 1;
-    else if (CLOSERS.has(char) && depth > 0) depth -= 1;
-    else if (CLOSERS.has(char))
-      return [...items, window.slice(from, index)].map((item) => item.trim());
-    else if (char === ',' && depth === 0) {
-      items.push(window.slice(from, index));
-      from = index + 1;
-    }
-  }
-
-  return items.map((item) => item.trim());
 };
 
 /** A line up to its trailing comment, leaving a comment leader inside a string alone */
@@ -328,7 +299,7 @@ const declaredPin = (
   index: number
 ): JwtPin | null => {
   const pins = argumentsOf(window, call)
-    .slice(1)
+    .items.slice(1)
     .flatMap(namesPassed)
     .map((name) => nearestDeclaration(source, name, index))
     .filter((declaration) => declaration !== undefined)

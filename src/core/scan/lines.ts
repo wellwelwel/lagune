@@ -1,4 +1,5 @@
 import type {
+  CallArguments,
   CommentScan,
   CommentSpec,
   LanguageId,
@@ -174,6 +175,43 @@ export const blockCommentReach = (
   }
 
   return reached;
+};
+
+const CALL_WINDOW = 6;
+const OPENERS = new Set(['(', '[', '{']);
+const CLOSERS = new Set([')', ']', '}']);
+
+/** The line at an index joined with the lines a call opened on it can span */
+export const windowFrom = (lines: readonly string[], index: number): string =>
+  lines.slice(index, Math.min(lines.length, index + CALL_WINDOW)).join('\n');
+
+/** The arguments of the first call the window opens, split at its own commas: all of them when the call closes inside the window, or those completed before it ends */
+export const argumentsOf = (window: string, call: RegExp): CallArguments => {
+  const match = call.exec(window);
+
+  if (match === null) return { items: [], closed: false };
+
+  const items: string[] = [];
+  let from = match.index + match[0].length;
+  let depth = 0;
+
+  for (let index = from; index < window.length; index += 1) {
+    const char = window[index];
+
+    if (OPENERS.has(char)) depth += 1;
+    else if (CLOSERS.has(char) && depth > 0) depth -= 1;
+    else if (CLOSERS.has(char))
+      return {
+        items: [...items, window.slice(from, index)].map((item) => item.trim()),
+        closed: true,
+      };
+    else if (char === ',' && depth === 0) {
+      items.push(window.slice(from, index));
+      from = index + 1;
+    }
+  }
+
+  return { items: items.map((item) => item.trim()), closed: false };
 };
 
 export const firedRules = (

@@ -97,6 +97,9 @@ export type CommentSpec = {
 
 export type CommentScan = { text: string; inBlock: boolean };
 
+/** A call's arguments split at its own commas, and whether the call closes inside the text read */
+export type CallArguments = { items: string[]; closed: boolean };
+
 export type LineRule = { regex: RegExp; detail: string };
 
 export type WindowRule = {

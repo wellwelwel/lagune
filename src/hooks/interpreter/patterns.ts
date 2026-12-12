@@ -1,8 +1,11 @@
+import type { GuardedCallRule } from '../../types/hooks/interpreter.js';
 import type { LanguageId, LineRule } from '../../types/scan.js';
 import { deepFreeze } from '../../core/collections.js';
 import { isLanguageIn, languagesOf } from '../../core/scan/language.js';
 
 const REVIEW = 'review statically, never run it';
+
+const YAML_LOAD_DETAIL = `yaml.load without a safe loader can instantiate arbitrary objects: ${REVIEW}`;
 
 const C_FAMILY: LineRule[] = [
   {
@@ -67,6 +70,10 @@ const SINK_RULES: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       detail: `child_process imported: read each exec, spawn, and execFile call for a shell and for a value read as an option: ${REVIEW}`,
     },
     {
+      regex: /\bshell\s{0,16}:\s{0,16}true\b/,
+      detail: `child_process call with shell: true runs a shell command: ${REVIEW}`,
+    },
+    {
       regex:
         /\brequire\s{0,16}\(\s{0,16}(?:[^\s'"`)/]|['"`][^)]{0,200}(?:\+|\$\{))/,
       detail: `require() with a non-literal or interpolated specifier loads code at runtime: ${REVIEW}`,
@@ -100,9 +107,8 @@ const SINK_RULES: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       detail: `pickle.load/loads can run arbitrary objects on load: ${REVIEW}`,
     },
     {
-      regex:
-        /\byaml\.unsafe_load\s{0,16}\(|\byaml\.load\s{0,16}\((?![^\n]{0,400}\b(?:yaml\s{0,16}\.\s{0,16})?(?:C?SafeLoader|BaseLoader)\b)/,
-      detail: `yaml.load without a safe loader can instantiate arbitrary objects: ${REVIEW}`,
+      regex: /\byaml\.(?:unsafe|full)_load(?:_all)?\s{0,16}\(/,
+      detail: YAML_LOAD_DETAIL,
     },
   ],
   php: [
@@ -203,9 +209,25 @@ const SINK_RULES: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
   ],
 });
 
+const GUARDED_CALLS: Partial<Record<LanguageId, GuardedCallRule[]>> =
+  deepFreeze({
+    python: [
+      {
+        call: /\byaml\.load(?:_all)?\s{0,16}\(/,
+        keyword: /^Loader\s{0,16}=\s{0,16}/,
+        position: 1,
+        safe: /^(?:[A-Za-z_]\w{0,64}\s{0,16}\.\s{0,16}){0,4}C?(?:Safe|Base)Loader$/,
+        detail: YAML_LOAD_DETAIL,
+      },
+    ],
+  });
+
 export const SUPPORTED_LANGUAGES = languagesOf(SINK_RULES);
 
 export const rulesOf = (language: LanguageId): LineRule[] =>
   SINK_RULES[language] ?? [];
+
+export const guardedCallsOf = (language: LanguageId): GuardedCallRule[] =>
+  GUARDED_CALLS[language] ?? [];
 
 export const isSupportedLanguage = isLanguageIn(SUPPORTED_LANGUAGES);
