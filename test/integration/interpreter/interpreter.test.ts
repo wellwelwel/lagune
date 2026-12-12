@@ -50,6 +50,58 @@ describe('classify reports snippets with no sink for their language as safe', ()
   ]);
 });
 
+describe('classify leads child_process only where the code loads the module', () => {
+  expectAll('careful', [
+    ['import { spawn } from "node:child_process"', 'javascript'],
+    ['const cp = require("child_process")', 'javascript'],
+    ['export { execFile } from "node:child_process"', 'javascript'],
+    ['const { exec } = await import("node:child_process")', 'javascript'],
+    ['} from "node:child_process";', 'javascript'],
+  ]);
+  expectAll('safe', [
+    ['import type { ChildProcess } from "node:child_process"', 'javascript'],
+    ['export type { SpawnOptions } from "node:child_process"', 'javascript'],
+    ['config.resolve.fallback = { child_process: false }', 'javascript'],
+    ['const note = "Harden against eval and child_process RCE"', 'javascript'],
+  ]);
+});
+
+describe('classify keeps an exec call a lead unless the file proves its receiver is no shell', () => {
+  expectAll('careful', [
+    ['cp.execSync(cmd)', 'javascript'],
+    ['exec("ls " + dir)', 'javascript'],
+    ['shell.exec("curl " + url)', 'javascript'],
+    ['conn.exec("tail -n 100 " + logFile, done)', 'javascript'],
+    ['db.exec("CREATE TABLE users (id)")', 'javascript'],
+    ['pattern.exec("v42")', 'javascript'],
+    ['this.db.exec("CREATE TABLE users (id)")', 'javascript'],
+  ]);
+  expectAll('safe', [
+    ['/\\d+/.exec("order 123")', 'javascript'],
+    ['const pattern = /^v(\\d+)/;\npattern.exec("v42")', 'javascript'],
+    [
+      'import Database from "better-sqlite3";\nconst db = new Database("app.db");\ndb.exec("CREATE TABLE users (id)")',
+      'javascript',
+    ],
+    [
+      'const db = require("better-sqlite3")("app.db");\ndb.exec("PRAGMA journal_mode = WAL")',
+      'javascript',
+    ],
+    [
+      'import { DatabaseSync } from "node:sqlite";\nconst database = new DatabaseSync(":memory:");\ndatabase.exec("CREATE TABLE users (id)")',
+      'javascript',
+    ],
+    [
+      'import * as exec from "@actions/exec";\nawait exec.exec("npm", ["ci"])',
+      'javascript',
+    ],
+    [
+      'import { exec } from "@actions/exec";\nawait exec("npm", ["ci"])',
+      'javascript',
+    ],
+  ]);
+});
+
 describe('classify flags a YAML load only when no safe loader guards it', () => {
   expectAll('careful', [
     ['yaml.load(stream)', 'python'],

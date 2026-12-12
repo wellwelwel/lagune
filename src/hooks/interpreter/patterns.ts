@@ -1,4 +1,7 @@
-import type { GuardedCallRule } from '../../types/hooks/interpreter.js';
+import type {
+  GuardedCallRule,
+  ReceiverCallRule,
+} from '../../types/hooks/interpreter.js';
 import type { LanguageId, LineRule } from '../../types/scan.js';
 import { deepFreeze } from '../../core/collections.js';
 import { isLanguageIn, languagesOf } from '../../core/scan/language.js';
@@ -6,6 +9,8 @@ import { isLanguageIn, languagesOf } from '../../core/scan/language.js';
 const REVIEW = 'review statically, never run it';
 
 const YAML_LOAD_DETAIL = `yaml.load without a safe loader can instantiate arbitrary objects: ${REVIEW}`;
+
+const EXEC_DETAIL = `child_process exec runs a shell command: ${REVIEW}`;
 
 const C_FAMILY: LineRule[] = [
   {
@@ -62,11 +67,13 @@ const SINK_RULES: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       detail: `vm module executes a string as code: ${REVIEW}`,
     },
     {
-      regex: /\bexecSync\s{0,16}\(|\bexec\s{0,16}\(\s{0,16}['"`]/,
-      detail: `child_process exec runs a shell command: ${REVIEW}`,
+      regex:
+        /(?<![.\w$])child_process\s{0,16}\.\s{0,16}exec(?:Sync)?\s{0,16}\(/,
+      detail: EXEC_DETAIL,
     },
     {
-      regex: /\bchild_process\b/,
+      regex:
+        /(?<!\b(?:import|export)\s{1,16}type(?:\s{0,16}[{*]|\s{1,16}(?!from\b)[A-Za-z_$])[^;]{0,400})\bfrom\s{0,16}['"`](?:node:)?child_process['"`]|\b(?:require|import)\s{0,16}\(\s{0,16}['"`](?:node:)?child_process['"`]/,
       detail: `child_process imported: read each exec, spawn, and execFile call for a shell and for a value read as an option: ${REVIEW}`,
     },
     {
@@ -222,6 +229,22 @@ const GUARDED_CALLS: Partial<Record<LanguageId, GuardedCallRule[]>> =
     ],
   });
 
+const RECEIVER_CALLS: Partial<Record<LanguageId, ReceiverCallRule[]>> =
+  deepFreeze({
+    javascript: [
+      {
+        call: /(?:(\/[dgimsuvy]{0,8}|(?<![\w$.])[A-Za-z_$][\w$]{0,128})\s{0,16}\.\s{0,16}|(\.)\s{0,16}|(?<![\w$.]))(exec(?:Sync(?=\s{0,16}\()|(?=\s{0,16}\(\s{0,16}['"`])))/g,
+        literal: /^\/[dgimsuvy]{0,8}$/,
+        binding:
+          /\bimport\s{1,16}((?:[A-Za-z_$][\w$]{0,128}\s{0,16},\s{0,16})?(?:\*\s{0,16}as\s{1,16}[A-Za-z_$][\w$]{0,128}|\{[^}]{0,400}\}|[A-Za-z_$][\w$]{0,128}))\s{0,16}from\s{0,16}['"`](?:better-sqlite3|node:sqlite|@actions\/exec)['"`]|\b(?:const|let|var)\s{1,16}([A-Za-z_$][\w$]{0,128}|\{[^}]{0,400}\})\s{0,16}=\s{0,16}(?:require\s{0,16}\(\s{0,16}['"`](?:better-sqlite3|node:sqlite|@actions\/exec)['"`]|\/(?![/*]))/,
+        boundName: /(?<![\w$])[A-Za-z_$][\w$]{0,128}(?=\s{0,16}(?:[,}]|$))/g,
+        construction:
+          /\b(?:const|let|var)\s{1,16}([A-Za-z_$][\w$]{0,128})\s{0,16}=\s{0,16}new\s{1,16}([A-Za-z_$][\w$]{0,128})\s{0,16}\(/,
+        detail: EXEC_DETAIL,
+      },
+    ],
+  });
+
 export const SUPPORTED_LANGUAGES = languagesOf(SINK_RULES);
 
 export const rulesOf = (language: LanguageId): LineRule[] =>
@@ -229,5 +252,8 @@ export const rulesOf = (language: LanguageId): LineRule[] =>
 
 export const guardedCallsOf = (language: LanguageId): GuardedCallRule[] =>
   GUARDED_CALLS[language] ?? [];
+
+export const receiverCallsOf = (language: LanguageId): ReceiverCallRule[] =>
+  RECEIVER_CALLS[language] ?? [];
 
 export const isSupportedLanguage = isLanguageIn(SUPPORTED_LANGUAGES);

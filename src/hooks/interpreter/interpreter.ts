@@ -1,6 +1,7 @@
 import type {
   GuardedCallRule,
   InterpreterVerdict,
+  ReceiverCallRule,
 } from '../../types/hooks/interpreter.js';
 import type { FileAnalysis, LanguageId } from '../../types/scan.js';
 import {
@@ -10,7 +11,7 @@ import {
   windowFrom,
 } from '../../core/scan/lines.js';
 import { forDetectedLanguage } from '../../core/scan/scope.js';
-import { guardedCallsOf, rulesOf } from './patterns.js';
+import { guardedCallsOf, receiverCallsOf, rulesOf } from './patterns.js';
 
 const MAX_CALL_SPAN = 2000;
 
@@ -66,20 +67,76 @@ const anyCallUnguarded = (
       lineHasUnguardedCall(line, windowFrom(lines, index), rule)
   );
 
+const boundNamesIn = (line: string, rule: ReceiverCallRule): string[] => {
+  const names = rule.binding
+    .exec(line)
+    ?.slice(1)
+    .find((group) => group !== undefined);
+
+  return names === undefined
+    ? []
+    : Array.from(names.matchAll(rule.boundName), (match) => match[0]);
+};
+
+const harmlessNamesIn = (
+  lines: readonly string[],
+  rule: ReceiverCallRule
+): ReadonlySet<string> => {
+  const bound = new Set(lines.flatMap((line) => boundNamesIn(line, rule)));
+  const built = lines
+    .map((line) => rule.construction.exec(line))
+    .filter(
+      (match): match is RegExpExecArray => match !== null && bound.has(match[2])
+    )
+    .map((match) => match[1]);
+
+  return new Set([...bound, ...built]);
+};
+
+const isProvenHarmless = (
+  call: RegExpMatchArray,
+  harmless: ReadonlySet<string>,
+  rule: ReceiverCallRule
+): boolean => {
+  const [, receiver, unnamed, name] = call;
+
+  if (unnamed !== undefined) return false;
+  if (receiver === undefined) return harmless.has(name);
+
+  return rule.literal.test(receiver) || harmless.has(receiver);
+};
+
+const anyCallOnUnprovenReceiver = (
+  lines: readonly string[],
+  rule: ReceiverCallRule
+): boolean => {
+  const calls = lines.flatMap((line) => Array.from(line.matchAll(rule.call)));
+
+  if (calls.length === 0) return false;
+
+  const harmless = harmlessNamesIn(lines, rule);
+
+  return calls.some((call) => !isProvenHarmless(call, harmless, rule));
+};
+
 const sinksIn = (language: LanguageId, content: string): string[] => {
   const fired = firedRules(content, rulesOf(language), language);
-  const pending = guardedCallsOf(language).filter(
-    (rule) => !fired.includes(rule.detail)
-  );
+  const isPending = (rule: GuardedCallRule | ReceiverCallRule): boolean =>
+    !fired.includes(rule.detail) && content.search(rule.call) !== -1;
+  const guarded = guardedCallsOf(language).filter(isPending);
+  const received = receiverCallsOf(language).filter(isPending);
 
-  if (pending.length === 0) return fired;
+  if (guarded.length === 0 && received.length === 0) return fired;
 
   const lines = codeLines(content, language);
-  const unguarded = pending
+  const unguarded = guarded
     .filter((rule) => anyCallUnguarded(lines, rule))
     .map((rule) => rule.detail);
+  const unproven = received
+    .filter((rule) => anyCallOnUnprovenReceiver(lines, rule))
+    .map((rule) => rule.detail);
 
-  return [...fired, ...unguarded];
+  return [...fired, ...unguarded, ...unproven];
 };
 
 export const analyzeFor = (
