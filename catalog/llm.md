@@ -14,12 +14,12 @@ This terrain is **anything a model reads, may do, emits, or is built from**, in 
 
 ### Deterministic pre-pass
 
-Run the agent hook first: call `lagune_read` with `command` set to `agent` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It judges only a loop's cap, in files that import the **Claude** agent SDK or a Python agent framework such as **LangChain**, **LangGraph**, **CrewAI**, or **OpenAI Agents**. A cap of `0`, `Infinity`, `null`, `undefined`, `None`, or an infinite float caps nothing.
+Run the agent hook first: call `lagune_read` with `command` set to `agent` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It judges only a loop's cap, in files that import the **Claude** agent SDK or a Python agent framework such as **LangChain**, **LangGraph**, **CrewAI**, or **OpenAI Agents**. A cap of `0`, `Infinity`, `null`, `undefined`, `None`, or an infinite float caps nothing, and neither does one inside a hook, a subagent, or a callback. In Python, a `with` block under `asyncio.timeout`, `asyncio.timeout_at`, `anyio.fail_after`, or `anyio.move_on_after` caps the calls inside it in time.
 
-- **Uncapped agent loops found** is proof, and the hook exits non-zero: a **Claude** agent SDK call (`query`, or `ClaudeSDKClient` in Python) whose own arguments set no turn, budget, time, or abort cap, or a Python framework's default cap turned off, such as `max_iterations=None`.
-- **Agent loops to review manually** is a lead that never fails the run: a call whose options arrive through a variable or another call, with no cap where the file declares them. Find where its options are built before recording it.
+- **Uncapped agent loops found** is proof, and the hook exits non-zero: a **Claude** agent SDK call (`query`, or `ClaudeSDKClient` in Python) whose options, in its arguments or declared in the file and never changed, set no turn, budget, time, or abort cap, or a Python framework's default cap turned off, such as `max_iterations=None`.
+- **Agent loops to review manually** is a lead that never fails the run: a call whose options the file does not settle (passed in, declared more than once, or changed after their declaration), or one it cannot read to its closing bracket. Find where its options are built before recording it.
 
-To score one call, set `arguments` to `["--lang", "javascript", "--pattern", "<CALL>"]`, or the same with `python`. It prints `uncapped`, `safe`, `undetermined` when the call's options come from outside the snippet, or `invalid` when the snippet holds no agent call it knows.
+To score one call, set `arguments` to `["--lang", "javascript", "--pattern", "<CALL>"]`, or the same with `python`. It prints `uncapped`, `safe`, `undetermined` when the snippet does not settle the call's options, or `invalid` when the snippet holds no agent call it knows.
 
 ### Prompt injection
 

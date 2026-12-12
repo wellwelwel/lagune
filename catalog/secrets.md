@@ -10,7 +10,7 @@
 
 ## What to look for
 
-This terrain is a **credential the code exposes**: an API key, a token, a password, or a private key written as a literal where an environment or secret-store lookup belongs, committed in a file that exists to hold one, shipped to the browser, or written to a log or a response. A secret in a `.tf` or **Kubernetes** manifest is `infra` (its `secrets-in-data` check), and how a secret is stored or rotated is `crypto` (key management).
+This terrain is a **credential the code exposes**: an API key, a token, a password, or a private key written as a literal where an environment or secret-store lookup belongs, committed in a file that exists to hold one, shipped to the browser, or written to a log or a response. A secret in a Terraform file or a Dockerfile is also `infra` (its `secret-in-data` check), and how a secret is stored or rotated is `crypto` (key management).
 
 ### Deterministic pre-pass
 
