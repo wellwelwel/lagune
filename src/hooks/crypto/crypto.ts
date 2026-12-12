@@ -4,6 +4,7 @@ import {
   codeLines,
   firedNearRules,
   firedRules,
+  firedWindowRules,
 } from '../../core/scan/lines.js';
 import { forDetectedLanguage } from '../../core/scan/scope.js';
 import {
@@ -11,13 +12,15 @@ import {
   insecurePrngOf,
   rsaPkcs1NearRulesOf,
   rsaPkcs1RulesOf,
+  rsaPkcs1WindowRulesOf,
+  textbookRsaNearRulesOf,
   timingRulesOf,
   weakCipherRulesOf,
   weakDigestRulesOf,
 } from './patterns.js';
 
 const SECURITY_CONTEXT =
-  /\b(?:token|secret|password|nonce|salt|session|csrf|auth|credential|api[\s_-]?key|private[\s_-]?key|otp|reset|iv)\b/i;
+  /\b(?:token|secret|password|nonce|salt|session(?!\sstorage\b)|csrf|auth|credential|api[\s_-]?key|private[\s_-]?key|otp|reset\s(?:code|link|url|key)|iv)\b/i;
 
 const CAMEL_JOINT = /([a-z\d])([A-Z])/g;
 
@@ -26,19 +29,33 @@ const ACRONYM_JOINT = /([A-Z])([A-Z][a-z])/g;
 const SNAKE_JOINT = /_/g;
 
 const LITERAL_COMPARISON =
-  /[!=]==?\s{0,16}(?:(?:null|undefined|none|nil|nullptr|true|false|\d+)\b|'[^'\n]{0,80}'|"[^"\n]{0,80}")|(?:\b(?:null|undefined|none|nil|nullptr|true|false)\b|'[^'\n]{0,80}'|"[^"\n]{0,80}")\s{0,16}[!=]==?/gi;
+  /[!=]==?\s{0,16}(?:(?:null|undefined|none|nil|nullptr|true|false|void\s0|\d+)\b|'[^'\n]{0,80}'|"[^"\n]{0,80}")(?!\s{0,16}[+.%(\[])|(?<![+.%]\s{0,16})(?:\b(?:null|undefined|none|nil|nullptr|true|false|void\s0)\b|'[^'\n]{0,80}'|"[^"\n]{0,80}")\s{0,16}[!=]==?|\.(?:equals|contentEquals|equalsIgnoreCase)\s{0,16}\(\s{0,16}(?:'[^'\n]{0,80}'|"[^"\n]{0,80}")\s{0,16}\)/gi;
 
-const COMPARED_NAME_INSIDE_CAMEL =
-  /([a-z\d])(Hmac|HMAC|Hexdigest|Digest|Mac|MAC|Tag|Signature)(?![a-z])/g;
+const IDENTIFIER = /[A-Za-z_]\w{0,127}/g;
 
-const COMPARED_NAME_BEFORE_CAMEL =
-  /\b(hmac|hexdigest|digest|mac|tag|signature)(?=[A-Z])/g;
+const COMPARED_FRAGMENT = /digest|mac|tag|signature/i;
 
-const COMPARED_NAME_AFTER_SNAKE =
-  /_(?=(?:hmac|hexdigest|digest|mac|tag|signature)(?![a-z\d]))/gi;
+const COMPARED_NAMES = new Set([
+  'hmac',
+  'hexdigest',
+  'digest',
+  'mac',
+  'tag',
+  'signature',
+]);
 
-const COMPARED_NAME_BEFORE_SNAKE =
-  /\b(hmac|hexdigest|digest|mac|tag|signature)_/gi;
+const NAME_DESCRIPTORS = new Set([
+  'name',
+  'algorithm',
+  'alg',
+  'method',
+  'version',
+  'type',
+  'address',
+  'os',
+]);
+
+const TAG_QUALIFIERS = new Set(['auth', 'mac', 'hmac', 'gcm', 'aead', 'cmac']);
 
 const PRNG_DETAIL =
   'insecure PRNG in a security context: use a cryptographically secure generator (secrets / SecureRandom / crypto rand)';
@@ -52,15 +69,44 @@ const wordsOf = (code: string): string =>
 const withoutLiteralComparisons = (content: string): string =>
   content.replace(LITERAL_COMPARISON, ' ');
 
-const comparedNamesApart = (content: string): string =>
-  content
-    .replace(COMPARED_NAME_INSIDE_CAMEL, '$1 $2')
-    .replace(COMPARED_NAME_BEFORE_CAMEL, '$1 ')
-    .replace(COMPARED_NAME_AFTER_SNAKE, ' ')
-    .replace(COMPARED_NAME_BEFORE_SNAKE, '$1 ');
+const segmentsOf = (identifier: string): string[] =>
+  wordsOf(identifier)
+    .toLowerCase()
+    .split(' ')
+    .filter((segment) => segment !== '');
 
-const weakDetails = (language: LanguageId, content: string): string[] =>
-  firedRules(content, weakCipherRulesOf(language), language);
+const isComparedSegment = (
+  segment: string,
+  segments: readonly string[]
+): boolean => {
+  if (!COMPARED_NAMES.has(segment)) return false;
+  if (segment !== 'tag' || segments.length === 1) return true;
+
+  return segments.some((other) => TAG_QUALIFIERS.has(other));
+};
+
+const comparedNameOf = (identifier: string): string => {
+  if (!COMPARED_FRAGMENT.test(identifier)) return identifier;
+
+  const segments = segmentsOf(identifier);
+  const at = segments.findIndex((segment) =>
+    isComparedSegment(segment, segments)
+  );
+
+  if (at === -1) return identifier;
+  if (segments.slice(at + 1).some((segment) => NAME_DESCRIPTORS.has(segment)))
+    return segments[segments.length - 1];
+
+  return segments[at];
+};
+
+const withComparedNamesCollapsed = (content: string): string =>
+  content.replace(IDENTIFIER, comparedNameOf);
+
+const weakDetails = (language: LanguageId, content: string): string[] => [
+  ...firedRules(content, weakCipherRulesOf(language), language),
+  ...firedNearRules(content, textbookRsaNearRulesOf(language), language),
+];
 
 const prngInSecurityContext = (
   language: LanguageId,
@@ -88,12 +134,13 @@ const reviewDetails = (language: LanguageId, content: string): string[] => {
   return [
     ...firedRules(content, weakDigestRulesOf(language), language),
     ...firedRules(
-      comparedNamesApart(withoutLiteralComparisons(content)),
+      withComparedNamesCollapsed(withoutLiteralComparisons(content)),
       timingRulesOf(language),
       language
     ),
     ...firedRules(content, rsaPkcs1RulesOf(language), language),
     ...firedNearRules(content, rsaPkcs1NearRulesOf(language), language),
+    ...firedWindowRules(content, rsaPkcs1WindowRulesOf(language), language),
     ...randomness,
   ];
 };

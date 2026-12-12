@@ -44,15 +44,15 @@ Does not close it:
 
 ### Fixed or reused IV or nonce
 
-An IV or nonce is a constant, or repeats under the same key, such as a GCM nonce drawn once at startup. Code that sets the IV by hand is itself a lead.
+An IV or nonce is a constant, or repeats under the same key, such as a GCM nonce drawn once at startup.
 
-Safer shape: a fresh IV or nonce for every encryption, drawn from a CSPRNG or by the library itself.
+Safer shape: a fresh IV or nonce for every encryption, drawn by the library itself or, when the code sets it by hand, from a CSPRNG.
 
 Does not close it: AES-GCM with a nonce that repeats under the same key.
 
 ### RSA encryption without OAEP
 
-RSA encryption runs with no padding (textbook RSA). Signing with PKCS#1 v1.5 is not a finding.
+RSA encryption runs with no padding (textbook RSA). Neither PKCS#1 v1.5 signing nor raw RSA behind a vetted padding routine, such as OpenSSL's OAEP or PSS padding, is a finding.
 
 Safer shape: OAEP padding.
 

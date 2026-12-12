@@ -112,7 +112,9 @@ export type WindowRule = {
 export type NearRule = {
   call: RegExp;
   marker: RegExp;
+  before: number;
   window: number;
+  unless: RegExp | null;
   detail: string;
 };
 

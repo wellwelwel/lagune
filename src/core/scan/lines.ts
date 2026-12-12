@@ -262,11 +262,18 @@ const anyCallNearMarker = (
 ): boolean => {
   const lines = codeLines(content, language);
 
-  return lines.some(
-    (line, index) =>
-      rule.call.test(line) &&
-      rule.marker.test(lines.slice(index, index + rule.window).join('\n'))
-  );
+  return lines.some((line, index) => {
+    if (!rule.call.test(line)) return false;
+
+    const near = lines
+      .slice(Math.max(0, index - rule.before), index + rule.window)
+      .join('\n');
+
+    return (
+      rule.marker.test(near) &&
+      (rule.unless === null || !rule.unless.test(near))
+    );
+  });
 };
 
 export const firedNearRules = (

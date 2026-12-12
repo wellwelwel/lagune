@@ -1,9 +1,25 @@
-import type { LanguageId, LineRule, NearRule } from '../../types/scan.js';
+import type {
+  LanguageId,
+  LineRule,
+  NearRule,
+  WindowRule,
+} from '../../types/scan.js';
 import { deepFreeze } from '../../core/collections.js';
 import { isLanguageIn, languagesOf } from '../../core/scan/language.js';
 
 const JCE_TRANSFORMATION_WITHOUT_MODE =
   /\bCipher\s{0,4}\.\s{0,4}getInstance\s{0,16}\(\s{0,16}["'](?:AES(?:_(?:128|192|256))?|Camellia|ARIA|SEED|SM4)["']/i;
+
+const JCE_RSA_PKCS1_TRANSFORMATION =
+  /\bCipher\s{0,4}\.\s{0,4}getInstance\s{0,16}\(\s{0,16}["']RSA["']|["']RSA\/(?:ECB|NONE)\/PKCS1Padding["']/i;
+
+const OPENSSL_RSA_ENCRYPTION_CALL =
+  /\bRSA_(?:public_encrypt|private_decrypt)\s{0,16}\(/;
+
+const OPENSSL_RSA_CALL = /\bRSA_(?:public|private)_(?:en|de)crypt\s{0,16}\(/;
+
+const OPENSSL_PADDING_ROUTINE =
+  /\bRSA_(?:padding_(?:add|check)_\w{1,40}|verify_PKCS1_PSS\w{0,8})\s{0,16}\(/;
 
 const JCE_DEFAULT_ECB =
   'cipher transformation with no mode: the default provider runs it as ECB, so identical plaintext blocks leak as identical ciphertext, name an authenticated mode such as AES/GCM/NoPadding';
@@ -24,7 +40,6 @@ const rule = (regex: RegExp, detail: string): LineRule => ({
 
 const WEAK_CIPHER: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
   javascript: [
-    rule(/\bRSA_NO_PADDING\b/, TEXTBOOK_RSA),
     rule(
       /\bcreate(?:Decipher|Cipher)\s{0,16}\(/i,
       'createCipher/createDecipher: deprecated and IV-less, use createCipheriv'
@@ -103,7 +118,6 @@ const WEAK_CIPHER: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
     rule(JCE_TRANSFORMATION_WITHOUT_MODE, JCE_DEFAULT_ECB),
   ],
   php: [
-    rule(/\bOPENSSL_NO_PADDING\b/, TEXTBOOK_RSA),
     rule(
       /['"](?:des(?:-ede3?|3)(?:-(?:cbc|ecb|cfb\d{0,2}|ofb))?|des-(?:cbc|ecb|cfb\d{0,2}|ofb)|3des|rc4(?:-\d{1,3})?|rc2(?:-\d{1,3})?-(?:cbc|ecb|cfb|ofb)|bf-(?:cbc|ecb|cfb|ofb))['"]/i,
       'broken symmetric cipher at openssl_encrypt/decrypt (DES/3DES/RC4/RC2/Blowfish): use AES-256-GCM'
@@ -118,7 +132,6 @@ const WEAK_CIPHER: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
     ),
   ],
   ruby: [
-    rule(/\bRSA::NO_PADDING\b/, TEXTBOOK_RSA),
     rule(
       /['"](?:des-(?:ede3?(?:-(?:cbc|ecb|cfb|ofb))?|cbc|ecb|cfb|ofb)|3des|des3|tripledes|rc4|arc4|bf-(?:cbc|ecb|cfb|ofb)|rc2-(?:cbc|ecb|cfb|ofb))['"]/i,
       'broken symmetric cipher named at OpenSSL::Cipher.new (DES / 3DES / RC4 / Blowfish / RC2): use AES-256-GCM'
@@ -181,7 +194,6 @@ const WEAK_CIPHER: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
     ),
   ],
   c: [
-    rule(/\bRSA_NO_PADDING\b/, TEXTBOOK_RSA),
     rule(
       /\b(?:DES_[a-z0-9_]{0,30}(?:encrypt|decrypt|crypt|key(?:s)?|cksum|parity)|RC4(?:_[A-Za-z0-9_]{1,30})?|(?:RC2|BF)_(?:set_key|ecb_encrypt|cbc_encrypt|cfb64_encrypt|ofb64_encrypt|encrypt|decrypt|options))\s{0,16}\(/i,
       'low-level OpenSSL weak cipher (DES/3DES/RC4/Blowfish/RC2): use EVP_aes_256_gcm'
@@ -196,7 +208,6 @@ const WEAK_CIPHER: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
     ),
   ],
   cpp: [
-    rule(/\bRSA_NO_PADDING\b/, TEXTBOOK_RSA),
     rule(
       /\bEVP_(?:des(?:x)?|rc4|bf|rc2)(?:_[a-z0-9]{1,10}){0,4}\s{0,16}\(/i,
       'weak OpenSSL EVP cipher (DES / 3DES / RC4 / Blowfish / RC2): use EVP_aes_256_gcm'
@@ -487,21 +498,11 @@ const TIMING: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
 });
 
 const RSA_PKCS1: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
-  java: [
-    rule(
-      /\bCipher\s{0,4}\.\s{0,4}getInstance\s{0,16}\(\s{0,16}["']RSA(?:\/(?:ECB|NONE)\/PKCS1Padding)?["']/i,
-      JCE_RSA_PKCS1
-    ),
-  ],
-  kotlin: [
-    rule(
-      /\bCipher\s{0,4}\.\s{0,4}getInstance\s{0,16}\(\s{0,16}["']RSA(?:\/(?:ECB|NONE)\/PKCS1Padding)?["']/i,
-      JCE_RSA_PKCS1
-    ),
-  ],
+  java: [rule(JCE_RSA_PKCS1_TRANSFORMATION, JCE_RSA_PKCS1)],
+  kotlin: [rule(JCE_RSA_PKCS1_TRANSFORMATION, JCE_RSA_PKCS1)],
   python: [
     rule(
-      /\.(?:en|de)crypt\s{0,16}\([^\n]{0,200}\bPKCS1v15\s{0,16}\(|\bCrypto\.Cipher(?:\s{1,8}import\s{1,8}[^\n]{0,80}\b|\.)PKCS1_v1_5\b/,
+      /\bCrypto\.Cipher(?:\s{1,8}import\s{1,8}[^\n]{0,80}\b|\.)PKCS1_v1_5\b/,
       RSA_PKCS1_ENCRYPTION
     ),
   ],
@@ -511,20 +512,14 @@ const RSA_PKCS1: Partial<Record<LanguageId, LineRule[]>> = deepFreeze({
       RSA_PKCS1_ENCRYPTION
     ),
   ],
-  php: [
-    rule(
-      /\bopenssl_(?:public_encrypt|private_decrypt)\s{0,16}\((?![^\n]{0,300}\bOPENSSL_(?:PKCS1_OAEP|NO)_PADDING\b)/i,
-      RSA_PKCS1_ENCRYPTION
-    ),
-  ],
-  ruby: [
-    rule(
-      /\.(?:public_encrypt|private_decrypt)\b(?![^\n]{0,300}\b(?:PKCS1_OAEP_PADDING|NO_PADDING|oaep)\b)/,
-      RSA_PKCS1_ENCRYPTION
-    ),
-  ],
   rust: [rule(/\bPkcs1v15Encrypt\b/, RSA_PKCS1_ENCRYPTION)],
-  csharp: [rule(/\bRSAEncryptionPadding\.Pkcs1\b/, RSA_PKCS1_ENCRYPTION)],
+  csharp: [
+    rule(/\bRSAEncryptionPadding\.Pkcs1\b/, RSA_PKCS1_ENCRYPTION),
+    rule(
+      /\.(?:En|De)crypt\s{0,16}\([^;\n]{0,120},\s{0,16}(?:fOAEP\s{0,4}:\s{0,16})?false\s{0,16}\)/,
+      RSA_PKCS1_ENCRYPTION
+    ),
+  ],
 });
 
 const RSA_PKCS1_NEAR: Partial<Record<LanguageId, NearRule[]>> = deepFreeze({
@@ -532,24 +527,112 @@ const RSA_PKCS1_NEAR: Partial<Record<LanguageId, NearRule[]>> = deepFreeze({
     {
       call: /\b(?:publicEncrypt|privateDecrypt)\s{0,16}\(/,
       marker: /\bRSA_PKCS1_PADDING\b/,
+      before: 3,
       window: 6,
+      unless: null,
+      detail: RSA_PKCS1_ENCRYPTION,
+    },
+  ],
+  python: [
+    {
+      call: /\.(?:en|de)crypt\s{0,16}\(/,
+      marker: /\bPKCS1v15\s{0,16}\(/,
+      before: 0,
+      window: 4,
+      unless: /\.(?:sign|verify)\s{0,16}\(/,
       detail: RSA_PKCS1_ENCRYPTION,
     },
   ],
   c: [
     {
-      call: /\bRSA_(?:public_encrypt|private_decrypt)\s{0,16}\(/,
+      call: OPENSSL_RSA_ENCRYPTION_CALL,
       marker: /\bRSA_PKCS1_PADDING\b/,
+      before: 0,
       window: 3,
+      unless: null,
       detail: RSA_PKCS1_ENCRYPTION,
     },
   ],
   cpp: [
     {
-      call: /\bRSA_(?:public_encrypt|private_decrypt)\s{0,16}\(/,
+      call: OPENSSL_RSA_ENCRYPTION_CALL,
       marker: /\bRSA_PKCS1_PADDING\b/,
+      before: 0,
+      window: 3,
+      unless: null,
+      detail: RSA_PKCS1_ENCRYPTION,
+    },
+  ],
+});
+
+const RSA_PKCS1_WINDOW: Partial<Record<LanguageId, WindowRule[]>> = deepFreeze({
+  php: [
+    {
+      call: /\bopenssl_(?:public_encrypt|private_decrypt)\s{0,16}\(/i,
+      guard: /\bOPENSSL_(?:PKCS1_OAEP|NO)_PADDING\b/i,
+      window: 6,
+      detail: RSA_PKCS1_ENCRYPTION,
+    },
+  ],
+  ruby: [
+    {
+      call: /\.(?:public_encrypt|private_decrypt)\b/,
+      guard: /\b(?:PKCS1_OAEP_PADDING|NO_PADDING|oaep)\b/,
       window: 3,
       detail: RSA_PKCS1_ENCRYPTION,
+    },
+  ],
+});
+
+const TEXTBOOK_RSA_NEAR: Partial<Record<LanguageId, NearRule[]>> = deepFreeze({
+  javascript: [
+    {
+      call: /\b(?:publicEncrypt|privateDecrypt|privateEncrypt|publicDecrypt)\s{0,16}\(/,
+      marker: /\bRSA_NO_PADDING\b/,
+      before: 3,
+      window: 6,
+      unless: null,
+      detail: TEXTBOOK_RSA,
+    },
+  ],
+  php: [
+    {
+      call: /\bopenssl_(?:public|private)_(?:en|de)crypt\s{0,16}\(/i,
+      marker: /\bOPENSSL_NO_PADDING\b/,
+      before: 0,
+      window: 6,
+      unless: null,
+      detail: TEXTBOOK_RSA,
+    },
+  ],
+  ruby: [
+    {
+      call: /\.(?:public|private)_(?:en|de)crypt\b/,
+      marker: /\bRSA::NO_PADDING\b/,
+      before: 0,
+      window: 3,
+      unless: null,
+      detail: TEXTBOOK_RSA,
+    },
+  ],
+  c: [
+    {
+      call: OPENSSL_RSA_CALL,
+      marker: /\bRSA_NO_PADDING\b/,
+      before: 3,
+      window: 4,
+      unless: OPENSSL_PADDING_ROUTINE,
+      detail: TEXTBOOK_RSA,
+    },
+  ],
+  cpp: [
+    {
+      call: OPENSSL_RSA_CALL,
+      marker: /\bRSA_NO_PADDING\b/,
+      before: 3,
+      window: 4,
+      unless: OPENSSL_PADDING_ROUTINE,
+      detail: TEXTBOOK_RSA,
     },
   ],
 });
@@ -606,6 +689,12 @@ export const rsaPkcs1RulesOf = (language: LanguageId): LineRule[] =>
 
 export const rsaPkcs1NearRulesOf = (language: LanguageId): NearRule[] =>
   RSA_PKCS1_NEAR[language] ?? [];
+
+export const rsaPkcs1WindowRulesOf = (language: LanguageId): WindowRule[] =>
+  RSA_PKCS1_WINDOW[language] ?? [];
+
+export const textbookRsaNearRulesOf = (language: LanguageId): NearRule[] =>
+  TEXTBOOK_RSA_NEAR[language] ?? [];
 
 export const insecurePrngOf = (language: LanguageId): RegExp | null =>
   INSECURE_PRNG[language] ?? null;

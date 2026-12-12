@@ -104,20 +104,23 @@ describe('analyze splits weak findings from review leads per language', () => {
     );
   });
 
-  it('reads a security word inside a camelCase, acronym, or snake_case name', () => {
+  it('reads a security word inside a camelCase, acronym, or snake_case name, never a storage API or a reset that guards no secret', () => {
     const named = [
       'const resetToken = Math.random().toString(36)',
       'const reset_token = Math.random()',
       'const CSRFToken = Math.random()',
       'const sessionId = Math.random()',
+      'const resetCode = Math.random()',
     ].map((code) => analyzeFor('javascript', code).review.length);
     const unrelated = [
       'const authorName = Math.random()',
       'const tokenizer = Math.random()',
+      "const tabId = sessionStorage.getItem('tabId') ?? Math.random()",
+      'function resetBall() {\n  ball.dx = (Math.random() - 0.5) * 8;\n}',
     ].map((code) => analyzeFor('javascript', code).review.length);
 
-    strict.deepStrictEqual(named, [1, 1, 1, 1]);
-    strict.deepStrictEqual(unrelated, [0, 0]);
+    strict.deepStrictEqual(named, [1, 1, 1, 1, 1]);
+    strict.deepStrictEqual(unrelated, [0, 0, 0, 0]);
   });
 
   it('flags a non-crypto RNG only in a security context (php)', () => {
@@ -141,31 +144,51 @@ describe('analyze splits weak findings from review leads per language', () => {
     strict.strictEqual(result.review.length, 1);
   });
 
-  it('flags a variable-time comparison of a watched name, alone or inside a compound name, never one against a literal', () => {
+  it('flags a variable-time comparison of a watched name, alone or inside a compound name in any case or operand order, never one against a whole literal or of a name that only describes it', () => {
     const compared: [string, LanguageId][] = [
       ['if (signature !== expected) throw x', 'javascript'],
       ['if (expectedSignature !== providedSignature) throw x', 'javascript'],
       ['if (receivedHmac === expectedHmac) ok()', 'javascript'],
+      [
+        "if (req.headers['x-hub-signature-256'] !== 'sha256=' + hmac.digest('hex')) deny()",
+        'javascript',
+      ],
       ['if signature == expected: ok()', 'python'],
       ['if expected_signature == signature_header: ok()', 'python'],
+      ["if signature != 'sha256=' + digest: deny()", 'python'],
       ['if (signature.equals(expected)) ok();', 'java'],
       ['if (expectedSignature.equals(given)) ok();', 'java'],
+      ['if (hmacHex.equals(expected)) ok();', 'java'],
       ['if (expectedMac != got) {}', 'kotlin'],
+      ['if (macBytes.contentEquals(expected)) ok()', 'kotlin'],
       ['if sig != nil && signature == want { }', 'go'],
+      ['if signatureHex != expected { }', 'go'],
+      ['if req.SignatureHex != computed { }', 'go'],
       ['if ($expectedSignature === $given) {}', 'php'],
+      ['if ($hmac_header == $calculated_hmac) {}', 'php'],
       ['return signature == expected', 'ruby'],
       ['if signature == expected {}', 'rust'],
       ['if (expectedSignature == given) {}', 'csharp'],
+      ['if (payload.SignatureValue != computed) {}', 'csharp'],
       ['if (memcmp(computed_mac, expected, 32) == 0) {}', 'c'],
       ['if (signature == expected) {}', 'cpp'],
     ];
     const ignored: [string, LanguageId][] = [
       ['if (signature === undefined) throw x', 'javascript'],
       ['if (null === signature) throw x', 'javascript'],
+      ['if (void 0 === signature) throw x', 'javascript'],
       ['if (hmac === null) ok()', 'javascript'],
       ['if (digest.length === 32) ok()', 'javascript'],
       ['if (el.tagName === "INPUT") ok()', 'javascript'],
+      ['if (node.tagName === other.tagName) ok()', 'javascript'],
+      ['if (latestTag !== currentTag) publish()', 'javascript'],
+      ['return baseGetTag(value) == dateTag;', 'javascript'],
+      ['if (device.macAddress === targetAddress) ok()', 'javascript'],
       ['if (stage === next) ok()', 'javascript'],
+      ['if (key.equals("signature")) continue;', 'java'],
+      ['if (SignatureMethod.RSA_SHA256.equals(signatureAlgorithm)) {}', 'java'],
+      ['if (key.equals("signature")) continue', 'kotlin'],
+      ['if mac_address == expected_address {}', 'rust'],
       ['if (CRYPTO_memcmp(mac, expected, 32) == 0) {}', 'c'],
       ['if (sodium_memcmp(mac, expected, 32) == 0) {}', 'c'],
     ];
@@ -180,7 +203,7 @@ describe('analyze splits weak findings from review leads per language', () => {
     strict.deepStrictEqual(leads, Array(ignored.length).fill(0));
   });
 
-  it('flags RSA with no padding as weak and RSA encryption with PKCS#1 v1.5 as review, never a signature', () => {
+  it('flags RSA with no padding at an RSA call as weak and RSA encryption with PKCS#1 v1.5 as review, never a signature, a declaration, or raw RSA under a padding routine', () => {
     const textbook: [string, LanguageId][] = [
       ['Cipher c = Cipher.getInstance("RSA/ECB/NoPadding");', 'java'],
       ['val c = Cipher.getInstance("RSA/NONE/NoPadding")', 'kotlin'],
@@ -206,14 +229,48 @@ describe('analyze splits weak findings from review leads per language', () => {
         'javascript',
       ],
       ['RSA_public_encrypt(len, in, out, rsa, RSA_PKCS1_PADDING);', 'c'],
+      [
+        'static final String MODE = "RSA/ECB/PKCS1Padding";\nCipher c = Cipher.getInstance(MODE);',
+        'java',
+      ],
+      [
+        'private const val MODE = "RSA/ECB/PKCS1Padding"\nval c = Cipher.getInstance(MODE)',
+        'kotlin',
+      ],
+      [
+        'ct = public_key.encrypt(\n    message,\n    padding.PKCS1v15(),\n)',
+        'python',
+      ],
+      [
+        'const options = { key, padding: crypto.constants.RSA_PKCS1_PADDING };\nconst ct = crypto.publicEncrypt(options, data);',
+        'javascript',
+      ],
+      ['var ct = rsa.Encrypt(data, false);', 'csharp'],
     ];
     const sound: [string, LanguageId][] = [
       ['Cipher.getInstance("RSA/ECB/OAEPWithSHA-256AndMGF1Padding");', 'java'],
       ['sig = priv.sign(msg, padding.PKCS1v15(), hashes.SHA256())', 'python'],
+      [
+        'sig = private_key.sign(\n    message,\n    padding.PKCS1v15(),\n    hashes.SHA256(),\n)',
+        'python',
+      ],
       ['sig, err := rsa.SignPKCS1v15(nil, priv, crypto.SHA256, h)', 'go'],
       [
         'openssl_public_encrypt($d, $o, $k, OPENSSL_PKCS1_OAEP_PADDING);',
         'php',
+      ],
+      [
+        'openssl_public_encrypt(\n    $data,\n    $encrypted,\n    $key,\n    OPENSSL_PKCS1_OAEP_PADDING\n);',
+        'php',
+      ],
+      ['#define RSA_NO_PADDING 3', 'c'],
+      [
+        'RSA_padding_add_PKCS1_OAEP_mgf1(em, klen, in, inlen, NULL, 0, md, md);\nRSA_public_encrypt(klen, em, out, rsa, RSA_NO_PADDING);',
+        'c',
+      ],
+      [
+        'RSA_padding_add_PKCS1_PSS_mgf1(rsa, em, tbs, md, md, saltlen);\nRSA_private_encrypt(RSA_size(rsa), em, sig, rsa, RSA_NO_PADDING);',
+        'c',
       ],
       [
         'crypto.sign("sha256", data, { key, padding: RSA_PKCS1_PADDING })',
