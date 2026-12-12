@@ -10,69 +10,129 @@
 
 ## What to look for
 
-Access control is one chain, not three features: **proving who the user is** (authentication), **carrying that proof** across requests (session), and **deciding what they may do and touch** (authorization). The blocks below hold or fail together, so audit them in one pass. Every one of these decisions must be enforced **server-side, from the authenticated identity**, never from a value the client sends and the server trusts.
+This terrain is **who the caller is and what they may reach**, decided on the server: signup, login, second factor, and recovery, the stored password, the email and phone, the session, and the check on each object, function, asset, field, tenant, setting, and sensitive action a request reaches. Throttling guesses is `credential-endpoint`, a JWT, OAuth, OIDC, or SAML proof is `federation`, cross-site request forgery and a reset link built from the request's host are `http-request`, a token kept in web storage is `browser`, and row-level security a connection bypasses is `sql`, or `supabase` for **Supabase**.
 
-### Broken object-level authorization (IDOR)
+### Object reached by its reference (IDOR)
 
-The application exposes a reference to an internal object, a database id, a filename, a key, in a URL, form field, or API path, and serves or mutates that object without checking the current user may reach **that specific object**. `GET /invoices/1043` returns invoice 1043 to whoever asks, because the code authenticated the user but never asked "is this user's invoice 1043?". Incrementing the reference (`1042`, `1044`) walks the whole table. The missing check is per-object, not per-user, so authentication can be perfect and the bug still present.
+A handler serves or changes the object a request names by id, filename, or key without checking the caller may reach it, as when `GET /invoices/1043` returns any user's invoice. The same hole sits in an update, delete, or export beside a checked read, and in a child loaded by its own id under a checked parent (`/projects/7/tasks/99`).
 
-Safer shape: enforce ownership or permission on every object access, at the data layer where the object is loaded, keyed on the authenticated identity (`where id = ? and owner_id = current_user`). Where the reference itself should not be enumerable, map the user-facing handle to the real id through a per-user indirection or an unguessable identifier, as defense in depth.
+Safer shape: the query that loads or changes the object keyed on the session's identity as well as its reference (`where id = ? and owner_id = ?`) on every method and path, a child loaded through its checked parent, or a per-user map from the caller's handle to the real id.
 
-Does not close it: swapping the sequential id for a UUID. An unguessable reference stops enumeration and not access, so anyone holding one legitimate reference (a shared link, a referer, a log line, another user's export) still reaches the object. Randomness decides how references are found, the ownership check decides who may use one.
+Does not close it: an unguessable reference such as a UUID, or a check on the read alone, on the parent alone, or on the list while the single fetch loads by id.
 
-### Broken function-level authorization (forced browsing)
+### Privileged function reached directly (forced browsing)
 
-Access to a privileged page, endpoint, or action is gated only by **not linking to it**, or by a check that runs in the UI and not on the server. The admin panel at `/admin`, the bulk-export endpoint, the "delete user" action, all reachable by typing the URL or replaying the request, because the server renders or executes them without re-checking the caller's role. Hiding a button is not authorization. The usual ways in: predictable paths, leftover debug or backup endpoints, and an HTTP method the UI never uses (a `PUT` where the page only sends `GET`).
+A privileged page, endpoint, or action answers a caller whose role the server never checks: an admin area guarded only by not linking to it, a predictable path, a leftover debug or backup endpoint, a method the UI never sends (a `PUT` beside the `GET` it checks), or a method override (`_method`, `X-HTTP-Method-Override`) applied after a check keyed on the original method.
 
-A static asset can leak the same privilege model even when no endpoint is exposed. A stylesheet whose selectors name every role's features (`.addUsers`, `.deleteAdmin`, `.exportUserData`), or a per-role file (`AdministratorStyling.css`) served without the page's own authorization, hands an unauthenticated attacker that map straight from view-source.
+Safer shape: deny by default, one server-side gate in the application that every route and method passes, checking the session's role or permission, and no unused, debug, or backup endpoint.
 
-Safer shape: deny by default and require an explicit, server-side authorization check on every endpoint and every action, including each HTTP method, derived from the authenticated identity's role or permission. Centralize the check (a gate every route passes through) rather than scattering per-handler `if` statements that are easy to forget. Remove or lock down unused, debug, and backup endpoints. Authorize any static asset that reveals a role the same way as the page it styles, and keep selector names from describing the feature they gate: scope them per component or obfuscate them at build time (CSS Modules, JSS, scoped CSS).
+Does not close it:
 
-Does not close it: authorization placed only in edge middleware or an API gateway. That is a real central gate only when every path passes through it: a route the middleware's matcher does not cover, an internal or service-to-service call that reaches the handler directly, or a spoofable header the gateway sets and the handler trusts, each arrives unchecked. The authorization must hold at the handler itself, not only at the edge.
+- a hidden link or button, or a route guard in the browser,
+- authorization only in edge middleware or a gateway, bypassed by a path its matcher misses (another case, a trailing slash, an encoded character, a `;` parameter), a call straight to the handler, a header the gateway sets and the handler trusts, or the `x-middleware-subrequest` header an unpatched **Next.js** honors (CVE-2025-29927).
 
-### Parameter tampering and setting manipulation
+### Role map in a static asset
 
-The client controls a value the server then treats as authoritative for a security or business decision: a `price`, `quantity`, `discount`, `role`, `isAdmin`, `account_id`, or `userId` carried in a form field, query string, cookie, or hidden input and used without re-deriving or re-validating it server-side. The attacker edits `price=100` to `price=1`, flips `role=user` to `role=admin`, or changes `account_id` to someone else's. **Setting manipulation** is the same mistake on a write: a request that sets a configuration or preference value (the email used for password reset, a notification target, a feature flag, a quota) is accepted as sent, letting the attacker reconfigure the application or another account in their favor.
+A stylesheet served without its page's authorization names each role's features in its selectors (`.addUsers`, `.deleteAdmin`, `.exportUserData`), or names the role itself, such as `AdministratorStyling.css`.
 
-Safer shape: never trust a client-supplied value for a security or pricing decision. Re-derive it server-side from a trusted source (look the price up from the catalog by product id, take the acting user from the session, compute the total on the server), and for any value the client legitimately sends, validate it against what that user is allowed to set. Sign or keep server-side any state that must survive a round-trip, so a tampered copy is detected. Treat configuration writes as privileged: authorize who may change which setting, and confirm a sensitive change (the reset email, the payout account) out of band.
+Safer shape: the asset authorized like its page, and selectors that never name the feature they gate, scoped per component or renamed at build time (CSS Modules, JSS, scoped CSS).
 
-### Mass assignment (over-posting)
+### Client value trusted for a decision (parameter tampering)
 
-A handler binds an incoming object straight onto a model or record, so fields the client was never meant to set are written because they happened to be in the payload. A signup that accepts `{ name, email }` also accepts `{ name, email, role: "admin", emailVerified: true, balance: 9999 }` when the framework maps every key to a column. The attacker exploits the gap between the fields the form shows and the fields the bind accepts.
+A security or business decision rests on a value the client sends in a field, hidden input, query string, cookie, or header, such as a `price`, `quantity`, `discount`, `role`, `isAdmin`, `account_id`, or `userId`. A setting the caller should not control, such as a feature flag, a quota, a notification target, or another account's preference, is stored as sent (setting manipulation).
 
-Safer shape: bind only an explicit allowlist of fields per operation (a per-action input type or DTO, or a `permit`/`pick` list), never the whole request object onto the model. A block-list is fragile, since a new sensitive column is unprotected the day it is added. Keep authorization-bearing fields (`role`, `owner`, `verified`, `balance`) out of any client-bindable shape entirely, and set them only through code paths that check permission.
+Safer shape: the value derived on the server (the price looked up by product id, the actor taken from the session, the total computed), a value the client legitimately sends checked against what that caller may set, and round-trip state kept on the server or signed and verified.
 
-### Tenant isolation
+Does not close it: a hidden, read-only, or disabled field, a check in the browser, or round-trip state only encoded, such as base64 JSON in a cookie.
 
-A multi-tenant application serves many customers from shared infrastructure, and the boundary between them is a query filter rather than a wall. When a request reaches data without scoping every query to the caller's tenant, one customer reads or writes another's records, the most damaging failure for a SaaS product. The tenant must be derived from the authenticated session, never from a `tenant_id` the client sends (that is parameter tampering with a worse blast radius), and the scope must hold everywhere data is touched: the primary store, caches, search indexes, file storage, background jobs, and exports. A cache key or a shared connection that forgets the tenant leaks across the boundary even when the main query is correct.
+### Over-posted field bound to the record (mass assignment)
 
-Safer shape: bind the tenant to the server-side session and apply it as a mandatory filter on every data path, ideally enforced below the application (row-level security, a per-tenant schema or database, a query layer that refuses an unscoped read) so a forgotten `where tenant_id = ?` fails closed instead of returning everything. Scope caches, search, files, and jobs by tenant too, and run recurring cross-tenant probes that must return nothing.
+A handler binds the request body onto a model, so a signup also writes the `role: "admin"`, `emailVerified: true`, or `balance: 9999` its payload carries. Its sinks include `Object.assign(user, req.body)`, a spread of `req.body`, `create(req.body)` or `update(req.body)`, **Prisma**'s `data: req.body`, **Rails**' `permit!`, **Laravel**'s empty `$guarded`, and **Django**'s `fields = '__all__'` on a `ModelForm` or serializer.
 
-### Transaction and step-up authorization
+Safer shape: an explicit allowlist of fields per operation (a DTO or input type, `permit`, `pick`), with authorization-bearing fields, such as `role` or `owner`, set only by code that checks permission.
 
-For an operation whose consequence is high (a payment, a transfer, a privilege change, a bulk delete), the action itself must be authorized, and bound to exactly what the user confirmed. The failures: an action runs on session alone with no re-authentication or confirmation, a confirmation step the attacker can skip or replay, or an approval not tied to the specific operation, so a token or "yes" captured for one transfer is reused for another (a CSRF-style or replay abuse). A summary the server never binds to the executed action lets what runs differ from what was confirmed.
+Does not close it: a block-list (`omit`, `except`, `exclude`, a `$guarded` list).
 
-Safer shape: require step-up authentication (re-enter the password, a second factor, a signed confirmation) for sensitive operations, and bind the authorization to the exact action: the actor, the operation, the target, the normalized parameters, a timestamp, and a short expiry, with replay protection so a captured approval cannot be reused or retargeted. Make irreversible actions idempotent or demand an explicit duplicate confirmation, and compute and display the real operation server-side so the user confirms what will actually run.
+### Data crossing tenants
 
-### Password and credential storage
+A query, cache key, search index, file path, background job, export, or pooled connection left unscoped serves one tenant's records to another, as does a tenant taken from a `tenant_id`, header, or subdomain the request supplies, unchecked against the caller's membership.
 
-Stored credentials are the highest-value target, and the failure is storing them recoverably: plaintext, reversible encryption, a fast or unsalted hash (`MD5`, `SHA-1`, raw `SHA-256`), or a home-grown scheme. A fast hash falls to offline cracking at billions of guesses a second once the store leaks, and an unsalted one falls to precomputed (rainbow) tables, so the whole user base is exposed by a single dump.
+Safer shape: the tenant taken from the session's membership and applied to every data path, ideally enforced below the application (row-level security, a schema or database per tenant, a query layer that refuses an unscoped read).
 
-Safer shape: hash passwords with a memory-hard, deliberately slow, salted algorithm built for the purpose, **Argon2id** preferred, then **scrypt** or **bcrypt**, at tuned work factors, with a unique per-password salt the library handles. Never encrypt (reversible) when you can hash (one-way), never invent your own scheme, and verify with a constant-time comparison. Cap input length sensibly, consider an extra server-side secret (a pepper) held outside the database, and re-hash transparently on login when you raise the work factor or migrate algorithm.
+Does not close it: a scoped primary query beside an unscoped cache, index, file, job, or export.
 
-### Authentication strength and account recovery
+### Sensitive action without a bound re-authentication
 
-The login and recovery surfaces decide identity, and the weak spots are the policies around them rather than the password hash. **Weak factors:** a password-only login on a sensitive account with no option for a second factor, where any leaked or guessed credential is full access. **Recovery as a side door:** a "forgot password" flow weaker than the login it resets, security questions whose answers are public or guessable, a reset link or code that is long-lived, reusable, predictable, or sent to a destination the attacker just changed, or a reset response that reveals whether an account exists. **Identity binding:** an email or phone used as identity but never verified, so an account is created or taken over against a destination the user does not control, or a verified contact silently changed without re-confirmation.
+A payment, a transfer, a privilege change, or a bulk delete runs on the session alone, behind a confirmation the client can skip, or on an approval not bound to the operation.
 
-Safer shape: offer multi-factor authentication, and require it for sensitive roles, preferring app-based or hardware factors over SMS. Make recovery no weaker than login: a single-use, expiring, unpredictable reset token sent only to a pre-verified, unchanged destination, with the same anti-enumeration response on reset, login, and signup (a uniform "if the account exists, we sent a link" message and uniform timing). Retire secret questions in favor of a proper recovery channel. Verify email and phone before trusting them as identity, with a signed, expiring, single-use link, normalize and validate the address, and re-confirm both old and new destination on any change. (Throttling credential guessing lives in the `credential-endpoint` terrain, and validating a federated token lives in `federation`: this block is the strength of the application's own login and recovery logic.)
+Safer shape: step-up authentication (the password again, a second factor, a signed confirmation) checked on the server, bound to the actor, operation, target, normalized parameters, timestamp, and a short expiry, used once, the operation computed and shown by the server, and an irreversible action idempotent or confirmed again when repeated.
 
-### Session integrity
+Does not close it: a confirmation dialog in the browser, or a code checked for the user but not for this operation.
 
-Authentication produces a session, the standing proof of identity for every later request, so a correct login is quietly undone here. The failures: **predictable identifiers**, a session id with too little entropy or a guessable pattern, so an attacker computes or brute-forces a valid one (session prediction). **Fixation**, the id is not regenerated at the privilege boundary, so an attacker who plants a known id before login (via a URL parameter or a set cookie) inherits the victim's authenticated session after they sign in. **Theft / hijacking**, the cookie is exposed to capture, missing `HttpOnly` (readable by injected script), missing `Secure` (sent over plaintext), missing or weak `SameSite` (sent on cross-site requests), or an id placed in the URL where it leaks through logs, history, and referers. **Stale lifecycle**, sessions that never expire, do not end on logout, survive a password change, or are not invalidated server-side, so a captured or shared session lives indefinitely.
+### Password stored recoverably
 
-Safer shape: generate session ids from a cryptographically secure source with ample entropy, and keep them server-side, in a cookie, never in the URL. Regenerate the id on every privilege change (login above all, also step-up and role change) to defeat fixation. Set `HttpOnly`, `Secure`, and an appropriate `SameSite` on the cookie, scope it tightly, and bind the session to its context where feasible. Enforce both idle and absolute timeouts, invalidate server-side on logout and on password or credential change, and let a user see and revoke active sessions.
+Passwords are stored in plaintext, encrypted, under a fast or unsalted hash (`MD5`, `SHA-1`, `SHA-256`) or a home-grown scheme, or below the work factors that follow. A fast hash of a high-entropy random token, such as an API key, is not a finding.
+
+Safer shape: **Argon2id** with at least 19 MiB and 2 iterations, else **scrypt** at N=2^17, r=8, p=1 or **bcrypt** at cost 10 or more, or **PBKDF2**-HMAC-SHA256 at 600,000 iterations where FIPS-140 requires it, with the library's salt and constant-time verify, the input length capped, an optional pepper outside the database, and each stored hash upgraded at the next login.
+
+Does not close it:
+
+- a salt or a pepper on a fast hash, or a strong hash for new passwords while stored fast hashes stay valid,
+- **bcrypt** over a pepper or username placed before the password, past its 72-byte limit, or over a raw pre-hash not base64-encoded, whose null byte ends the input.
+
+### Login on a single factor
+
+A sensitive account, such as an administrator's, signs in with a password alone, or the session counts as signed in before the second factor is checked.
+
+Safer shape: a second factor offered to every user and required for sensitive roles, app-based or hardware over SMS, the session granted only once it passes.
+
+### Recovery weaker than the login
+
+A "forgot password" flow trusts a security question whose answer is public or guessable, a reset link or code that is long-lived, reusable, predictable, or stored in plain text, or one sent to an address the request supplies or to a destination just changed.
+
+Safer shape: a single-use, expiring, unpredictable reset token, stored only as its hash, sent only to the account's verified destination, and voided once used or the password changes, with no security question.
+
+### Response that reveals whether an account exists
+
+Login, reset, or signup answers differently, in message, status, or timing, for an account that exists and one that does not.
+
+Safer shape: one message ("if the account exists, we sent a link"), status, and timing across login, reset, and signup.
+
+Does not close it: a uniform message while only a known account pays for the password hash.
+
+### Email or phone trusted unverified
+
+An email or phone serves as identity before the user proves they control it, such as to sign in, link an account, or join an organization by its domain. A verified contact or the payout account is replaced without confirmation.
+
+Safer shape: the address normalized, then proven with a signed, expiring, single-use link or code before it is trusted, and a change of contact or payout account confirmed out of band, at both the old and the new address for a contact.
+
+### Session id or reset token an attacker can predict
+
+A session id or a reset link's token comes from too little entropy or a guessable pattern, such as a counter, a timestamp, a hash of the user id, or `Math.random()`.
+
+Safer shape: the framework's own session id, or at least 64 bits of entropy from a cryptographically secure generator.
+
+### Session fixation
+
+The session id survives the login, a step-up, or a role change, including an id planted beforehand through a URL parameter or a cookie set from a sibling subdomain.
+
+Safer shape: a new id issued at every privilege change, the login above all, and an id the server never issued refused.
+
+### Session id exposed to capture
+
+The session cookie lacks `HttpOnly`, `Secure`, or a `SameSite` of `Lax` or `Strict`, or carries a `Domain` wider than its host, or the id travels in the URL.
+
+Safer shape: the id never in the URL, and in a browser only in a cookie set `HttpOnly`, `Secure`, `SameSite`, and host-only (`__Host-`).
+
+### Session that outlives its use
+
+A session never expires, outlives logout, or survives a password change or reset.
+
+Safer shape: idle and absolute timeouts, the session invalidated on the server at logout, and every other session ended when the password or a credential changes.
+
+Does not close it: a logout that only clears the cookie or token in the browser.
 
 ## How to act on the result
 
-- **In detect (detection):** each confirmed link that trusts the client where it must enforce server-side is a finding, named by its risk block above. Trace it concretely (for an IDOR, that incrementing `GET /invoices/1043` to `1044` returns another user's record because no ownership check keys on the session). Describe each in plain language: what it is, why it matters (from reading one other user's record to full account or tenant takeover), and the evidence (the endpoint, query, handler, storage call, or cookie configuration). Because the blocks are one chain, note the links that compound: an IDOR is worse alongside a long-lived session. It flows through detect's normal steps and is tracked like any other finding.
-- **In verify (proof):** prove each link against the Safer shape of its block, never by checking the UI hides the path. The closed conditions: another user's object id is refused, a privileged endpoint is denied to an unprivileged caller on every HTTP method, a tampered price, role, or `tenant_id` is rejected, an over-posted field never reaches the model, a cross-tenant query returns nothing, a sensitive action demands step-up and a replayed approval fails, recovery and signup answer identically whether or not the account exists, and the session id regenerates at login and dies at logout. If any client-controlled value can still select an object, drive a decision, cross a tenant boundary, or stand in for identity, the risk is not closed: record it as such and point back to harden.
+- **In detect (detection):** each pattern a block names is a finding once the code confirms it, named by its block. Where findings compound, such as an IDOR beside a session that never expires, say so in each. For each tenant finding, also record a side quest under Not determined asking whether the running application refuses one tenant's user another tenant's records, named by the data, never by the finding's name.
+- **In verify (proof):** the control holds once the code carries its block's safer shape and none of its decoys on every route, method, and data path to the same object, function, or tenant, and no client value still selects an object, drives a decision, crosses a tenant, or stands in for identity. Whether the running application refuses a cross-tenant request never keeps a finding open, not even as inconclusive: point the summary at detect's side quest.

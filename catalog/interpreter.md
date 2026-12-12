@@ -48,7 +48,7 @@ Does not close it: checking that the name exists or is callable (`typeof`, `in`,
 
 ### OS command
 
-A shell runs a string built with input, through `exec`, `system`, `popen`, `shell=True`, backticks, or a single-string `Runtime.exec`: `; <command>` appends a command, and `#` comments out the rest, dropping a trailing `-type f`. An argument array still runs the attacker's choice when a value beginning with `-` is read as an option (`--upload-pack=` to `git`), when a `.bat` or `.cmd` target is parsed again by `cmd.exe` on **Windows**, or when the program's path comes from the environment, such as `$APPHOME`, or from a `$PATH` the attacker can set. The hook flags **Node.js**'s `spawn` and `execFile` only through the `child_process` import line, and never `subprocess.run` or `Popen` without `shell=True`.
+A shell runs a string built with input, through `exec`, `system`, `popen`, `shell=True` or `shell: true`, backticks, or a single-string `Runtime.exec`: `; <command>` appends a command, and `#` comments out the rest, dropping a trailing `-type f`. An argument array still runs the attacker's choice when a value beginning with `-` is read as an option (`--upload-pack=` to `git`), when a `.bat` or `.cmd` target is parsed again by `cmd.exe` on **Windows**, or when the program's path comes from the environment, such as `$APPHOME`, or from a `$PATH` the attacker can set. The hook flags **Node.js**'s `spawn` and `execFile` only through the `child_process` import line or `shell: true`, and never `subprocess.run` or `Popen` without `shell=True`.
 
 Safer shapes, where they fit:
 
