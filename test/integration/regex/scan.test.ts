@@ -642,33 +642,152 @@ await describe('scan fails a string only on proof that it is a regular expressio
     );
   });
 
-  await it('leaves a literal passed straight into a NonBacktracking regex alone, never one only held in a name', async () => {
+  await it('reports a literal a call passes flags to once, with those flags', async () => {
+    const { unsafe, unconfirmed } = await scanFiles({
+      'Slug.cs':
+        'static readonly Regex R = new Regex(@"^(\\w+\\s?)*$", RegexOptions.IgnoreCase);',
+      'Slug.java':
+        'static final Pattern P = Pattern.compile("^(\\\\w+\\\\s?)*$", Pattern.CASE_INSENSITIVE);',
+      'slug.kt':
+        'val slugRegex = Regex("^(\\\\w+\\\\s?)*$", RegexOption.IGNORE_CASE)',
+      'slug.py': 'SLUG_PATTERN = re.compile(r"^(\\w+\\s?)*$", re.I)',
+    });
+
+    strict.deepStrictEqual(
+      unsafe.map(({ file, flags }) => `${file}:${flags}`).toSorted(),
+      ['Slug.cs:i', 'Slug.java:i', 'slug.kt:i', 'slug.py:i']
+    );
+    strict.deepStrictEqual(unconfirmed, []);
+  });
+
+  await it('carries only the flags a call gives its own pattern, past comments and strings', async () => {
+    const { unsafe } = await scanFiles({
+      'nested.py':
+        'ok = re.match(r"^(.|\\n)*x$", re.sub(r"\\r", "", text, flags=re.S))',
+      'paren.py': 'out = re.sub(r"^(.|\\n)*x$", ")", text, flags=re.S)',
+      'set.kt':
+        'val block = Regex("^(.|\\\\n)*x$", setOf(RegexOption.DOT_MATCHES_ALL))',
+      'Commented.cs':
+        '[GeneratedRegex(@"^(\\w+\\s?)*$", RegexOptions.IgnoreCase /* | RegexOptions.NonBacktracking */)]\nprivate static partial Regex Words();',
+    });
+
+    strict.deepStrictEqual(
+      unsafe.map(({ file, flags }) => `${file}:${flags}`).toSorted(),
+      ['Commented.cs:', 'paren.py:s', 'set.kt:s']
+    );
+  });
+
+  await it('leaves a pattern alone when only NonBacktracking regexes compile it, straight or by its name', async () => {
     const { unsafe, unconfirmed } = await scanFiles({
       'Slugs.cs':
         'static readonly Regex Linear = new Regex(@"^(\\w+\\s?)*$", RegexOptions.NonBacktracking);\nstatic readonly Regex Backtracking = new Regex(@"^([a-z]+-?)*$");',
       'Other.cs':
         'static bool Ok(string s) => Regex.IsMatch(s, @"^(\\w+\\s?)*$", RegexOptions.NonBacktracking);',
+      'Named.cs':
+        'private const string SlugRegex = @"^(\\w+\\s?)*$";\nstatic readonly Regex Slug = new Regex(SlugRegex, RegexOptions.NonBacktracking);',
+      'Both.cs':
+        'private const string WordsRegex = @"^([a-z]+_?)*$";\nstatic readonly Regex Linear = new Regex(WordsRegex, RegexOptions.NonBacktracking);\nstatic readonly Regex Backtracking = new Regex(WordsRegex);',
       'Held.cs':
         'const string P = @"^(\\w+\\s?)*$";\nstatic readonly Regex R = new Regex(Q, RegexOptions.NonBacktracking);',
     });
 
-    strict.deepStrictEqual(sightings(unsafe), ['Slugs.cs:^([a-z]+-?)*$']);
+    strict.deepStrictEqual(sightings(unsafe), [
+      'Both.cs:^([a-z]+_?)*$',
+      'Slugs.cs:^([a-z]+-?)*$',
+    ]);
     strict.deepStrictEqual(sightings(unconfirmed), ['Held.cs:^(\\w+\\s?)*$']);
   });
 
   await it('never fails a pattern a linear-time engine runs, only one a backtracking library runs', async () => {
-    const { unsafe } = await scanFiles({
+    const { unsafe, unconfirmed, staticWrap } = await scanFiles({
       'match.go': 'matched, _ := regexp.Match("^(\\\\w+\\\\s?)*$", data)',
-      'linear.rs':
+      'noted.go':
+        '// regexp, never regexp2\nvar words = regexp.MustCompile("^(\\\\w+\\\\s?)*$")',
+      'mixed/words.go':
+        'import "github.com/dlclark/regexp2"\nvar words = regexp.MustCompile("^(\\\\w+\\\\s?)*$")\nvar slugs = regexp2.MustCompile("^([a-z]+-?)*$", 0)',
+      'pcre/words.go':
+        'import "github.com/gijsbers/go-pcre"\nconst wordsRegex = "^(\\\\w+\\\\s?)*$"',
+      'rubex/words.go':
+        'import "github.com/moovweb/rubex"\nconst wordsRegex = "^(\\\\w+\\\\s?)*$"',
+      'linear/Cargo.toml': '[package]\nname = "linear"',
+      'linear/src/lib.rs':
         'use regex::Regex;\nlet words = Regex::new(r"^(\\w+\\s?)*$").unwrap();',
-      'backtracking.rs':
+      'fancy/Cargo.toml': '[package]\nname = "fancy"',
+      'fancy/src/lib.rs':
         'use fancy_regex::Regex;\nlet words = Regex::new(r"^(\\w+\\s?)*$").unwrap();',
+      'ecmascript/Cargo.toml': '[package]\nname = "ecmascript"',
+      'ecmascript/src/lib.rs':
+        'use regress::Regex;\nlet words = Regex::new(r"^(\\w+\\s?)*$").unwrap();',
+      'Re2.java':
+        'import com.google.re2j.Pattern;\nPattern words = Pattern.compile("^(\\\\w+\\\\s?)*$");',
+      'aliased.py': 'import re2 as re\nWORDS = re.compile(r"^(\\w+\\s?)*$")',
+      'binding.js':
+        "const RE2 = require('re2');\nconst words = new RE2(/^(\\w+\\s?)*$/);",
+      'binding.rb': "WORDS = RE2::Regexp.new('^(\\w+\\s?)*$')",
     });
 
     strict.deepStrictEqual(sightings(unsafe), [
-      'backtracking.rs:^(\\w+\\s?)*$',
+      'ecmascript/src/lib.rs:^(\\w+\\s?)*$',
+      'fancy/src/lib.rs:^(\\w+\\s?)*$',
+      'mixed/words.go:^([a-z]+-?)*$',
+      'pcre/words.go:^(\\w+\\s?)*$',
+      'rubex/words.go:^(\\w+\\s?)*$',
     ]);
+    strict.deepStrictEqual(unconfirmed, []);
+    strict.deepStrictEqual(staticWrap, []);
   });
+
+  for (const [scope, targets] of [
+    ['the whole project', undefined],
+    ['only the file that holds it', ['slug/patterns.go', 'crate/src/slug.rs']],
+  ] as const)
+    await it(`lists a pattern as unconfirmed when another file of its package brings a backtracking engine, scanning ${scope}`, async () => {
+      const { unsafe, unconfirmed } = await scanFiles(
+        {
+          'slug/patterns.go':
+            'package slug\n\nconst SlugRegex = "^(\\\\w+\\\\s?)*$"',
+          'slug/match.go':
+            'package slug\n\nimport "github.com/dlclark/regexp2"\n\nvar words = regexp2.MustCompile(SlugRegex, regexp2.None)',
+          'crate/Cargo.toml': '[package]\nname = "crate"',
+          'crate/src/lib.rs': 'pub use fancy_regex::Regex;\npub mod slug;',
+          'crate/src/slug.rs':
+            'use crate::Regex;\npub fn words() -> Regex { Regex::new(r"^(\\w+\\s?)*$").unwrap() }',
+        },
+        targets === undefined ? undefined : [...targets]
+      );
+
+      strict.deepStrictEqual(unsafe, []);
+      strict.deepStrictEqual(sightings(unconfirmed), [
+        'crate/src/slug.rs:^(\\w+\\s?)*$',
+        'slug/patterns.go:^(\\w+\\s?)*$',
+      ]);
+    });
+
+  for (const [ruby, pins, unsafeSources] of [
+    ['Ruby 3.3', [['.ruby-version', '3.3.6\n']], ['^(a+)+\\1$']],
+    [
+      'Ruby 3.2',
+      [['Gemfile', 'source "https://rubygems.org"\nruby "3.2.2"\n']],
+      ['^(?=a)(a+)+$', '^(a+)+\\1$'],
+    ],
+    [
+      'Ruby 3.1',
+      [['.ruby-version', 'ruby-3.1.4\n']],
+      ['^(?=a)(a+)+$', '^(\\w+\\s?)*$', '^(a+)+\\1$'],
+    ],
+    ['an unpinned Ruby', [], ['^(?=a)(a+)+$', '^(\\w+\\s?)*$', '^(a+)+\\1$']],
+  ] as const)
+    await it(`fails a Ruby pattern on ${ruby} only where its matching cannot be memoized`, async () => {
+      const { unsafe } = await scanFiles({
+        ...Object.fromEntries(pins),
+        'slug.rb':
+          'SLUG = /^(\\w+\\s?)*$/\nAHEAD = /^(?=a)(a+)+$/\nPAIR = /^(a+)+\\1$/',
+      });
+
+      strict.deepStrictEqual(unsafe.map(({ source }) => source).toSorted(), [
+        ...unsafeSources,
+      ]);
+    });
 
   await it('lists a string as unconfirmed when its file compiles a value the scan cannot trace', async () => {
     const { unsafe, unconfirmed } = await scanFiles({

@@ -1,4 +1,5 @@
 import type {
+  CallMatch,
   CallOpener,
   CallSite,
   MethodCall,
@@ -393,6 +394,8 @@ const STRING_METHODS: readonly MethodCall[] = deepFreeze([
   { name: '.split', argumentIndex: 0, languages: ['java', 'scala'] },
 ]);
 
+const RE2_RECEIVER = 'RE2::';
+
 export const callsOf = (language: LanguageId): RegexCall[] =>
   REGEX_CALLS.filter((call) => call.languages.includes(language));
 
@@ -491,12 +494,12 @@ const argumentStart = (
     : skipArguments(text, paren + 1, argumentIndex);
 };
 
-/** Lists where the pattern argument starts in each call the text makes to the API */
-export const patternArgumentStarts = (
+/** Lists each call the text makes to the API: where its name sits and where its pattern argument starts */
+export const callMatches = (
   text: string,
   { name, argumentIndex, opener = 'paren' }: CallSite
-): number[] => {
-  const starts: number[] = [];
+): CallMatch[] => {
+  const matches: CallMatch[] = [];
 
   for (
     let at = text.indexOf(name);
@@ -507,8 +510,12 @@ export const patternArgumentStarts = (
 
     const start = argumentStart(text, at + name.length, opener, argumentIndex);
 
-    if (start !== -1) starts.push(start);
+    if (start !== -1) matches.push({ name: at, argument: start });
   }
 
-  return starts;
+  return matches;
 };
+
+/** Ruby's re2 gem names its class `RE2::Regexp`, which compiles on RE2 */
+export const callsRe2 = (text: string, { name }: CallMatch): boolean =>
+  text.startsWith(RE2_RECEIVER, name - RE2_RECEIVER.length);

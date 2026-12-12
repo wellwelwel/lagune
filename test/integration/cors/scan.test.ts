@@ -30,13 +30,17 @@ await describe('cors scan surfaces bypassable origin allowlists as review leads'
     strict.deepStrictEqual(report.findings, []);
   });
 
-  await it('reads a bypassable allowlist across language carriers', async () => {
+  await it('reads a bypassable allowlist across language carriers and regex engines', async () => {
     const workspace = await newWorkspace();
 
     await writeFiles(workspace, {
       'router.go':
         'var ok = regexp.MustCompile("^https?://.+\\\\.trusted\\\\.com")',
       'auth.py': 'pattern = re.compile("^https://.*\\\\.corp\\\\.net")',
+      'Cors.cs':
+        'static readonly Regex Allowed = new Regex(@"^https://.+\\.example\\.com", RegexOptions.NonBacktracking);',
+      'linear.js':
+        'const ok = new RE2(/^https?:\\/\\/.+\\.trusted\\.com/).test(origin);',
     });
 
     const report = await scanReport(
@@ -49,7 +53,7 @@ await describe('cors scan surfaces bypassable origin allowlists as review leads'
 
     strict.deepStrictEqual(
       report.review.map((entry) => entry.file).toSorted(),
-      ['auth.py', 'router.go']
+      ['Cors.cs', 'auth.py', 'linear.js', 'router.go']
     );
     strict.deepStrictEqual(report.findings, []);
   });

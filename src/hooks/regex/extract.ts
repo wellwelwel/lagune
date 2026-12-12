@@ -1,18 +1,21 @@
 import type {
   BoundCandidate,
   BoundString,
+  CallMatch,
   CallSite,
   ExtractedPatterns,
   LiteralMark,
+  LiteralReader,
+  NamesByEngine,
   RegexCandidate,
   SourceGates,
   SourceReading,
   SourceToken,
 } from '../../types/hooks/regex.js';
 import type { LanguageId } from '../../types/scan.js';
-import { boundStrings } from './bindings.js';
-import { callsOf, methodsOf, patternArgumentStarts } from './calls.js';
-import { decodeLiteral, staticLiteralAt } from './lexer.js';
+import { boundStrings, calleeBefore } from './bindings.js';
+import { callMatches, callsOf, callsRe2, methodsOf } from './calls.js';
+import { decodeLiteral, isIdentifierChar, staticLiteralAt } from './lexer.js';
 import { readSource, slashAt, slashLiteralEnd } from './source.js';
 
 const METACHARACTERS = /[.*+?^${}()|[\]\\]/;
@@ -49,6 +52,20 @@ const FLAG_OF_CONSTANT: ReadonlyMap<string, string> = new Map([
 ]);
 
 const LINEAR_OPTION = /\bRegexOptions\.NonBacktracking\b/;
+
+const LINEAR_CALL = /\bRegexOptions\.NonBacktracking\b|\bRE2::/;
+
+const NEXT_ARGUMENT = /^\s{0,16},/;
+
+const NAME_ARGUMENT = /^\s{0,16}([A-Za-z_]\w{0,63})\s{0,16}(?=[,)])/;
+
+const NAME_REACH = 96;
+
+const INTO_RE2 = /\bRE2\s{0,8}\(\s{0,8}$/;
+
+const RE2_REACH = 24;
+
+const NO_NAMES: ReadonlySet<string> = new Set();
 
 const PCRE_MODIFIERS: ReadonlyMap<string, string> = new Map([
   ['i', 'i'],
@@ -92,6 +109,7 @@ const looksLikeRegex = (source: string): boolean =>
 const REGEX_GATES: SourceGates = {
   proven: looksLikeRegex,
   quoted: looksLikeRegex,
+  dropsLinear: true,
 };
 
 export const readingKey = ({ source, flags }: RegexCandidate): string =>
@@ -145,13 +163,54 @@ const restOfCall = (code: string, from: number): string => {
   return code.slice(from, limit);
 };
 
-const NEXT_ARGUMENT = /^\s{0,16},/;
-
 /** A literal passed straight into a call that asks for .NET's non-backtracking engine runs in linear time */
-const runsWithoutBacktracking = (text: string, after: number): boolean => {
-  const rest = restOfCall(text, after);
+const runsWithoutBacktracking = (bare: string, after: number): boolean => {
+  const rest = restOfCall(bare, after);
 
   return NEXT_ARGUMENT.test(rest) && LINEAR_OPTION.test(rest);
+};
+
+const runsLinear = (bare: string, match: CallMatch, after: number): boolean =>
+  callsRe2(bare, match) || runsWithoutBacktracking(bare, after);
+
+const isCalleeOf = (callee: string, { name }: CallSite): boolean =>
+  callee.endsWith(name) &&
+  (name.startsWith('.') ||
+    !isIdentifierChar(callee[callee.length - name.length - 1] ?? ''));
+
+const opensRegexCall = (
+  rest: string,
+  paren: number,
+  calls: readonly CallSite[]
+): boolean => {
+  const callee = calleeBefore(rest, paren);
+
+  return callee !== '' && calls.some((call) => isCalleeOf(callee, call));
+};
+
+/** A call's arguments without what a nested regex call takes, since the flags given there are that call's own */
+const ownArguments = (rest: string, calls: readonly CallSite[]): string => {
+  const kept: string[] = [];
+  let nested = 0;
+
+  for (let index = 0; index < rest.length; index += 1) {
+    const char = rest[index];
+
+    if (nested > 0) {
+      if (OPENERS.has(char)) nested += 1;
+      if (CLOSERS.has(char)) nested -= 1;
+      continue;
+    }
+
+    if (char === '(' && opensRegexCall(rest, index, calls)) {
+      nested = 1;
+      continue;
+    }
+
+    kept.push(char);
+  }
+
+  return kept.join('');
 };
 
 const flagsPassed = (rest: string): string =>
@@ -163,10 +222,10 @@ const flagsPassed = (rest: string): string =>
     })
   );
 
-const collectSlashLiterals = (
-  { text, tokens, language }: SourceReading,
-  out: Map<string, RegexCandidate>
-): void => {
+const collectSlashLiterals: LiteralReader = (
+  { text, tokens, language },
+  out
+) => {
   for (const { kind, open, end, flags } of tokens)
     if (kind === 'slash')
       keep(
@@ -176,11 +235,15 @@ const collectSlashLiterals = (
       );
 };
 
+const passedToRe2 = (code: string, open: number): boolean =>
+  INTO_RE2.test(code.slice(Math.max(0, open - RE2_REACH), open));
+
 /** A bundle on a single line pairs its quotes wrong for good after one literal the scan misreads */
-const collectJavaScriptLiterals = (
-  { code }: SourceReading,
-  out: Map<string, RegexCandidate>
-): void => {
+const collectJavaScriptLiterals: LiteralReader = (
+  { code },
+  out,
+  dropsLinear
+) => {
   for (let index = 0; index < code.length; index += 1) {
     if (code[index] !== '/') continue;
 
@@ -188,16 +251,15 @@ const collectJavaScriptLiterals = (
 
     if (literal === null) continue;
 
-    keep(out, code.slice(index + 1, literal.end), literal.flags);
+    if (!dropsLinear || !passedToRe2(code, index))
+      keep(out, code.slice(index + 1, literal.end), literal.flags);
+
     index = literal.end + literal.flags.length;
   }
 };
 
 /** PHP writes a pattern as a string that holds its own delimiters */
-const collectDelimitedStrings = (
-  { text, tokens }: SourceReading,
-  out: Map<string, RegexCandidate>
-): void => {
+const collectDelimitedStrings: LiteralReader = ({ text, tokens }, out) => {
   for (const { kind, open, end } of tokens) {
     if (kind !== 'string') continue;
 
@@ -218,30 +280,71 @@ const collectDelimitedStrings = (
   }
 };
 
+/** Keeps each literal a regex call compiles, and records every literal it reads so the quoted strings never read it twice */
 const collectCallArguments = (
-  { code, language }: SourceReading,
+  { code, bare, language }: SourceReading,
   calls: readonly CallSite[],
-  out: Map<string, RegexCandidate>
+  out: Map<string, RegexCandidate>,
+  read: Set<number>,
+  dropsLinear: boolean
 ): void => {
   for (const call of calls)
-    for (const start of patternArgumentStarts(code, call)) {
-      const literal = staticLiteralAt(code, start, language);
+    for (const match of callMatches(code, call)) {
+      const literal = staticLiteralAt(code, match.argument, language);
 
       if (literal === null) continue;
 
-      if (runsWithoutBacktracking(code, literal.next)) continue;
+      read.add(literal.open);
+
+      if (dropsLinear && runsLinear(bare, match, literal.next)) continue;
 
       keep(
         out,
         decodeLiteral(code, literal.open, literal.end, language),
-        flagsPassed(restOfCall(code, literal.next))
+        flagsPassed(ownArguments(restOfCall(bare, literal.next), calls))
       );
     }
 };
 
-const LITERAL_READERS: Partial<
-  Record<LanguageId, typeof collectSlashLiterals>
-> = { php: collectDelimitedStrings, javascript: collectJavaScriptLiterals };
+/** The names each regex call compiles, by whether the call runs them on a linear-time engine */
+const namesByEngine = (
+  { bare }: SourceReading,
+  calls: readonly CallSite[]
+): NamesByEngine => {
+  const linear = new Set<string>();
+  const backtracking = new Set<string>();
+
+  for (const call of calls)
+    for (const match of callMatches(bare, call)) {
+      const named = NAME_ARGUMENT.exec(
+        bare.slice(match.argument, match.argument + NAME_REACH)
+      );
+
+      if (named === null) continue;
+
+      const names = runsLinear(bare, match, match.argument + named[0].length)
+        ? linear
+        : backtracking;
+
+      names.add(named[1]);
+    }
+
+  return { linear, backtracking };
+};
+
+const linearOnlyNames = (
+  source: SourceReading,
+  calls: readonly CallSite[]
+): ReadonlySet<string> => {
+  const { linear, backtracking } = namesByEngine(source, calls);
+
+  return new Set([...linear].filter((name) => !backtracking.has(name)));
+};
+
+const LITERAL_READERS: Partial<Record<LanguageId, LiteralReader>> = {
+  php: collectDelimitedStrings,
+  javascript: collectJavaScriptLiterals,
+};
 
 const isMarkedLiteral = (
   text: string,
@@ -261,13 +364,11 @@ const isMarkedLiteral = (
 
 const quotedCandidates = (
   { text, language }: SourceReading,
-  strings: readonly BoundString[]
+  strings: readonly BoundString[],
+  skipped: (bound: BoundString) => boolean
 ): { marked: boolean; candidate: BoundCandidate }[] =>
   strings
-    .filter(
-      ({ token }) =>
-        !token.interpolated && !runsWithoutBacktracking(text, token.end + 1)
-    )
+    .filter((bound) => !bound.token.interpolated && !skipped(bound))
     .map(({ token, names, label, callee }) => ({
       marked: isMarkedLiteral(text, token, language),
       candidate: {
@@ -284,14 +385,33 @@ export const extractPatterns = (
   source: SourceReading,
   gates: SourceGates = REGEX_GATES
 ): ExtractedPatterns => {
-  const { language } = source;
+  const { language, bare } = source;
+  const { dropsLinear } = gates;
+  const calls = [...callsOf(language), ...methodsOf(language)];
   const strings = boundStrings(source);
-  const quoted = quotedCandidates(source, strings);
   const proven = new Map<string, RegexCandidate>();
+  const read = new Set<number>();
 
-  (LITERAL_READERS[language] ?? collectSlashLiterals)(source, proven);
-  collectCallArguments(source, callsOf(language), proven);
-  collectCallArguments(source, methodsOf(language), proven);
+  (LITERAL_READERS[language] ?? collectSlashLiterals)(
+    source,
+    proven,
+    dropsLinear
+  );
+  collectCallArguments(source, calls, proven, read, dropsLinear);
+
+  const linearOnly =
+    dropsLinear && LINEAR_CALL.test(bare)
+      ? linearOnlyNames(source, calls)
+      : NO_NAMES;
+  const quoted = quotedCandidates(
+    source,
+    strings,
+    ({ token, names }) =>
+      read.has(token.open) ||
+      (dropsLinear &&
+        (runsWithoutBacktracking(bare, token.end + 1) ||
+          names.some((name) => linearOnly.has(name))))
+  );
 
   for (const { marked, candidate } of quoted)
     if (marked) keep(proven, candidate.source, candidate.flags);

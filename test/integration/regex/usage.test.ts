@@ -189,6 +189,7 @@ describe('regex usage flags a regex built from a non-literal as dynamic', () => 
       'Regex.compile(input)',
       'Regex.compile!(input)',
       '~r/#{prefix}\\d+/',
+      '~r/^~\\/#{name}\\/.*$/',
     ]);
 
     expectDynamic('elixir', false, [
@@ -296,6 +297,7 @@ describe('regex usage flags a static literal wrapped in a constructor', () => {
     expectStaticWrap('ruby', false, [
       'rx = Regexp.new(value)',
       'rx = /user-#{id}/',
+      'rx = RE2::Regexp.new("\\\\d+")',
     ]);
   });
 

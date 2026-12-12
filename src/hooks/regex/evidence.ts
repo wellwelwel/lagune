@@ -109,7 +109,7 @@ export const unprovenFamilies = (
       .map(({ language }) => familyOf(language))
   );
 
-/** Sets the tier each string of a file earns: proven when its code compiles it, binds it to a name a regex call compiles, or names it a regex, and plausible when a name only suggests a pattern or the file compiles a value none of its own strings is bound to */
+/** Sets the tier each string of a file earns: proven when its code compiles it, binds it to a name a regex call compiles, or names it a regex, and plausible when a name only suggests a pattern, the file compiles a value none of its own strings is bound to, or the engine that runs it is unknown */
 export const tiersOf = (
   entry: ExtractedFile,
   reaching: ReadonlyMap<LanguageId, ReadonlySet<string>>
@@ -128,10 +128,17 @@ export const tiersOf = (
       .filter(({ evidence }) => evidence === tier)
       .map(({ candidate }) => candidate);
   const proven = distinct([...entry.proven, ...earning('proven')]);
+  const plausible = distinct(
+    earning('plausible'),
+    new Set(proven.map(readingKey))
+  );
 
-  return {
-    file: entry.file,
-    proven,
-    plausible: distinct(earning('plausible'), new Set(proven.map(readingKey))),
-  };
+  if (entry.engine === 'unknown')
+    return {
+      file: entry.file,
+      proven: [],
+      plausible: distinct([...proven, ...plausible]),
+    };
+
+  return { file: entry.file, proven, plausible };
 };

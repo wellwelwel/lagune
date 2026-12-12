@@ -7,7 +7,7 @@ import type {
 } from '../../types/hooks/regex.js';
 import type { LanguageId } from '../../types/scan.js';
 import { IDENTIFIER, identifiersIn } from './bindings.js';
-import { callsOf, methodsOf, patternArgumentStarts } from './calls.js';
+import { callMatches, callsOf, callsRe2, methodsOf } from './calls.js';
 import {
   CLOSER_OF,
   CLOSERS,
@@ -45,7 +45,22 @@ const LITERAL_FORMS: readonly LiteralForm[] = [
   {
     languages: ['elixir'],
     static: /~r[/"{|]/,
-    dynamic: /~r[/"{|][^\n~]{0,500}#\{\s{0,8}@?(\w{0,64})/g,
+    dynamic: /~r\/(?:[^\n/\\]|\\.){0,500}#\{\s{0,8}@?(\w{0,64})/g,
+  },
+  {
+    languages: ['elixir'],
+    static: null,
+    dynamic: /~r"(?:[^\n"\\]|\\.){0,500}#\{\s{0,8}@?(\w{0,64})/g,
+  },
+  {
+    languages: ['elixir'],
+    static: null,
+    dynamic: /~r\{(?:[^\n{}\\]|\\.){0,500}#\{\s{0,8}@?(\w{0,64})/g,
+  },
+  {
+    languages: ['elixir'],
+    static: null,
+    dynamic: /~r\|(?:[^\n|\\]|\\.){0,500}#\{\s{0,8}@?(\w{0,64})/g,
   },
   {
     languages: ['julia'],
@@ -146,12 +161,13 @@ const opensUnreadLiteral = (
 const patternArguments = <Call extends CallSite>(
   { code, language }: SourceReading,
   calls: readonly Call[]
-): { call: Call; start: number; shape: ArgumentShape }[] =>
+): { call: Call; start: number; shape: ArgumentShape; re2: boolean }[] =>
   calls.flatMap((call) =>
-    patternArgumentStarts(code, call).map((start) => ({
+    callMatches(code, call).map((match) => ({
       call,
-      start,
-      shape: argumentShape(code, start, language),
+      start: match.argument,
+      shape: argumentShape(code, match.argument, language),
+      re2: callsRe2(code, match),
     }))
   );
 
@@ -213,7 +229,8 @@ export const regexUsage = (source: SourceReading): RegexUsage => {
       forms.length > 0 || called.some(({ shape }) => shape === 'dynamic'),
     staticWrap:
       called.some(
-        ({ call, shape }) => call.hasLiteralForm && shape === 'static-literal'
+        ({ call, shape, re2 }) =>
+          call.hasLiteralForm && shape === 'static-literal' && !re2
       ) ||
       formsOf(language).some((form) => form.static?.test(source.code) === true),
     receivers,

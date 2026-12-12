@@ -65,7 +65,7 @@ const wordBefore = (
   return text.slice(start, end);
 };
 
-const calleeBefore = (text: string, paren: number): string => {
+export const calleeBefore = (text: string, paren: number): string => {
   const spaced = skipBlanksBack(text, paren);
   const marked = text[spaced - 1] === '!' || text[spaced - 1] === '?';
 

@@ -26,6 +26,7 @@ describe('check reads a pattern written in Python or PCRE spelling', () => {
     const verdicts = [
       '^(?P<words>(\\w+\\s?)*)$',
       '(?i)^(a|A)+$',
+      '(?u)^(\\w+\\s?)*$',
       '^(?P<letter>[a-z])(?P=letter)+$',
       '(?x)^(a+)+$',
     ].map((source) => check(source));
@@ -33,9 +34,20 @@ describe('check reads a pattern written in Python or PCRE spelling', () => {
     strict.deepStrictEqual(verdicts, [
       'unsafe',
       'unsafe',
+      'unsafe',
       'safe',
       'invalid regex',
     ]);
+  });
+
+  it('reads \\A and \\z as the anchors of the whole value, as ^ and $ are', () => {
+    const verdicts = [
+      '\\A[\\w+\\-.]+@[a-z\\d\\-]+(\\.[a-z\\d\\-]+)*\\.[a-z]+\\z',
+      '^[\\w+\\-.]+@[a-z\\d\\-]+(\\.[a-z\\d\\-]+)*\\.[a-z]+$',
+      '\\A(a+)+\\Z',
+    ].map((source) => check(source, { flags: 'i' }));
+
+    strict.deepStrictEqual(verdicts, ['safe', 'safe', 'unsafe']);
   });
 });
 

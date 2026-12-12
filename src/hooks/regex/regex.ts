@@ -41,9 +41,15 @@ const PCRE_NAMED_GROUP = /(?<!\\)\(\?P</g;
 
 const PCRE_NAMED_REFERENCE = /(?<!\\)\(\?P=(\w{1,64})\)/g;
 
-const LEADING_INLINE_FLAGS = /^\(\?([ims]{1,3})\)/;
+const LEADING_INLINE_FLAGS = /^\(\?([aimsuL]{1,6})\)/;
 
-/** Python and PCRE spell a named group `(?P<name>…)` and set flags inline at the start (`(?i)`), which JavaScript rejects. The same pattern in JavaScript's spelling, or null when nothing changes */
+const JAVASCRIPT_INLINE_FLAGS: ReadonlySet<string> = new Set(['i', 'm', 's']);
+
+const STRING_START = /^\\A/;
+
+const STRING_END = /(?<!\\)\\[zZ]$/;
+
+/** Python and PCRE spell a named group `(?P<name>…)` and set flags inline at the start (`(?i)`), which JavaScript rejects. Python's `a`, `u`, and `L` only choose which characters `\w` and its kin match. The same pattern in JavaScript's spelling, or null when nothing changes */
 const ecmaScriptSpelling = (
   source: string,
   flags: string
@@ -53,10 +59,19 @@ const ecmaScriptSpelling = (
     .replace(PCRE_NAMED_REFERENCE, '\\k<$1>');
   const inline = LEADING_INLINE_FLAGS.exec(named);
   const spelled = inline === null ? named : named.slice(inline[0].length);
-  const merged = [...new Set([...flags, ...(inline?.[1] ?? '')])].join('');
+  const inlineFlags = [...(inline?.[1] ?? '')].filter((flag) =>
+    JAVASCRIPT_INLINE_FLAGS.has(flag)
+  );
+  const merged = [...new Set([...flags, ...inlineFlags])].join('');
 
   return spelled === source ? null : { source: spelled, flags: merged };
 };
+
+/** Every engine but JavaScript's anchors the whole string with `\A` and `\z` or `\Z`, which JavaScript reads as the letters A and z */
+const stringAnchored = (source: string, flags: string): string =>
+  flags.includes('m')
+    ? source
+    : source.replace(STRING_START, '^').replace(STRING_END, '$');
 
 const isValid = (source: string, flags: string): boolean => {
   try {
@@ -143,10 +158,11 @@ export const assess = (
   options: RegexSafetyOptions = Object.create(null)
 ): RegexAssessment => {
   const writtenFlags = options.flags ?? '';
-  const spelling = isValid(written, writtenFlags)
+  const anchored = stringAnchored(written, writtenFlags);
+  const spelling = isValid(anchored, writtenFlags)
     ? null
-    : ecmaScriptSpelling(written, writtenFlags);
-  const source = spelling?.source ?? written;
+    : ecmaScriptSpelling(anchored, writtenFlags);
+  const source = spelling?.source ?? anchored;
   const flags = spelling?.flags ?? writtenFlags;
 
   if (!isValid(source, flags)) return { verdict: 'invalid regex' };

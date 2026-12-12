@@ -599,6 +599,7 @@ export type BoundCandidate = RegexCandidate & Omit<BoundString, 'token'>;
 export type SourceGates = {
   proven: (source: string) => boolean;
   quoted: (source: string) => boolean;
+  dropsLinear: boolean;
 };
 
 export type ExtractedPatterns = {
@@ -607,8 +608,30 @@ export type ExtractedPatterns = {
   names: string[];
 };
 
+export type LiteralReader = (
+  source: SourceReading,
+  out: Map<string, RegexCandidate>,
+  dropsLinear: boolean
+) => void;
+
+export type NamesByEngine = {
+  linear: ReadonlySet<string>;
+  backtracking: ReadonlySet<string>;
+};
+
+export type RegexEngine = 'linear' | 'backtracking' | 'unknown';
+
+export type RubyVersion = { major: number; minor: number };
+
+export type CrateFinder = (directory: string) => Promise<string>;
+
 export type ExtractedFile = RegexUsage &
-  ExtractedPatterns & { file: string; language: LanguageId };
+  ExtractedPatterns & {
+    file: string;
+    language: LanguageId;
+    engine: RegexEngine;
+    unit: string | null;
+  };
 
 export type ReachingFile = Pick<ExtractedFile, 'language' | 'reaching'>;
 
@@ -644,6 +667,8 @@ export type CallSite = {
   argumentIndex: number;
   opener?: CallOpener;
 };
+
+export type CallMatch = { name: number; argument: number };
 
 export type MethodCall = CallSite & { languages: readonly LanguageId[] };
 

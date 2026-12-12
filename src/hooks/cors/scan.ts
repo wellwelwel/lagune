@@ -7,6 +7,7 @@ import { hasScheme, originPatternFlaws, readsAsOriginPattern } from './url.js';
 const ORIGIN_GATES: SourceGates = {
   proven: hasScheme,
   quoted: readsAsOriginPattern,
+  dropsLinear: false,
 };
 
 const bypassable = (content: string, language: LanguageId): string[] =>

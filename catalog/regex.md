@@ -17,7 +17,7 @@ Call `lagune_read` with `command` set to `regex`, adding `--dir` or `--file` to 
 
 ### ReDoS
 
-Crafted input hangs a backtracking engine on nested quantifiers (`(a+)+`), overlapping alternatives (`(\w|\d)+`), adjacent runs (`\d+\d+`), a run that consumes its own delimiter (`<([^>]*)>`), an unanchored run (`\s+$`), or a bounded repetition repeated. The scan misses a pattern assembled across lines or reached through an alias, a list, a parameter, or a library it does not know, one in a file it does not read (a JSON Schema `pattern`), and a flag held in a variable or given to a pattern held in one. Verbose mode `(?x)`, an atomic group, or a possessive quantifier reads `invalid regex` and drops out of the scan: judge it by hand. A pattern only a linear-time engine runs is not a finding.
+Crafted input hangs a backtracking engine on nested quantifiers (`(a+)+`), overlapping alternatives (`(\w|\d)+`), adjacent runs (`\d+\d+`), a run that consumes its own delimiter (`<([^>]*)>`), an unanchored run (`\s+$`), or a bounded repetition repeated. The scan misses a pattern assembled across lines or reached through an alias, a list, a parameter, or a library it does not know, one in a file it does not read (a JSON Schema `pattern`), and a flag held in a variable or given to a pattern held in one. Verbose mode `(?x)`, an atomic group, or a possessive quantifier reads `invalid regex` and drops out of the scan: judge it by hand. A pattern only a linear-time engine runs is not a finding, even where `--pattern` reads it `unsafe`: **Go**'s `regexp`, **Rust**'s `regex`, **RE2**, **.NET**'s `RegexOptions.NonBacktracking`, and **Ruby** 3.2 or later wherever `Regexp.linear_time?` holds.
 
 Safer shapes, where they fit:
 
