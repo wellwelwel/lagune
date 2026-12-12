@@ -1,5 +1,7 @@
 # hook infra: اكتشف أخطاء إعداد IaC
 
+> هذه الصفحة أقدم من نسختها الإنجليزية. [اقرأ النسخة الأصلية](https://lagune.ai/docs/hooks/infra).
+
 > افحص ملفات Terraform و Dockerfiles و GitHub Actions بحثًا عن أخطاء الإعداد، أو قيّم مقتطفًا واحدًا، من سطر الأوامر.
 
 Canonical: https://lagune.ai/ar-AE/docs/hooks/infra

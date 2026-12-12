@@ -1,5 +1,7 @@
 # Hook cors: verifica le origini CORS
 
+> Questa pagina non è aggiornata rispetto alla versione inglese. [Leggi la versione originale](https://lagune.ai/docs/hooks/cors).
+
 > Analizza il sorgente alla ricerca di una allowlist di origini CORS aggirabile, oppure valuta un singolo valore di origine troppo permissivo, dalla riga di comando.
 
 Canonico: https://lagune.ai/it-IT/docs/hooks/cors

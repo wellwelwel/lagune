@@ -1,5 +1,7 @@
 # infra hook'u: IaC yapılandırma hatalarını tespit edin
 
+> Bu sayfa İngilizce sürümünün gerisinde kaldı. [Orijinal sürümü okuyun](https://lagune.ai/docs/hooks/infra).
+
 > Terraform, Dockerfile ve GitHub Actions dosyalarını yapılandırma hatalarına karşı tarayın ya da tek bir kod parçasını doğrudan komut satırından puanlayın.
 
 Kanonik URL: https://lagune.ai/tr-TR/docs/hooks/infra

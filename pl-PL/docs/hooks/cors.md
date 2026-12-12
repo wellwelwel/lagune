@@ -1,5 +1,7 @@
 # Hook cors: Audyt originów CORS
 
+> Ta strona jest nieaktualna w porównaniu z wersją angielską. [Przeczytaj wersję oryginalną](https://lagune.ai/docs/hooks/cors).
+
 > Przeszukaj kod źródłowy pod kątem listy dozwolonych originów CORS, którą da się obejść, albo oceń z wiersza poleceń, czy pojedyncza wartość originu nie daje zbyt szerokiego dostępu.
 
 Adres kanoniczny: https://lagune.ai/pl-PL/docs/hooks/cors

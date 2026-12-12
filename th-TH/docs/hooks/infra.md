@@ -1,5 +1,7 @@
 # Hook infra: ตรวจหาการตั้งค่า IaC ที่ผิดพลาด
 
+> หน้านี้ล้าหลังกว่าเวอร์ชันภาษาอังกฤษ [อ่านเวอร์ชันต้นฉบับ](https://lagune.ai/docs/hooks/infra)
+
 > สแกน Terraform, Dockerfile และ GitHub Actions หาการตั้งค่าที่ผิดพลาด หรือประเมินโค้ดตัวอย่างชิ้นเดียว ได้จากบรรทัดคำสั่ง
 
 Canonical: https://lagune.ai/th-TH/docs/hooks/infra

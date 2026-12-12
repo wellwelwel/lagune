@@ -1,5 +1,7 @@
 # Hook infra: detecte erros de configuração em IaC
 
+> Esta página está desatualizada em relação à versão em inglês. [Ler a versão original](https://lagune.ai/docs/hooks/infra).
+
 > Varra arquivos Terraform, Dockerfiles e GitHub Actions em busca de erros de configuração, ou avalie um único trecho, direto da linha de comando.
 
 Canônica: https://lagune.ai/pt-BR/docs/hooks/infra

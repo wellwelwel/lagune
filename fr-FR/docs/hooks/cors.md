@@ -1,5 +1,7 @@
 # Hook cors : auditer les origines CORS
 
+> Cette page n'est plus à jour par rapport à sa version anglaise. [Lire la version originale](https://lagune.ai/docs/hooks/cors).
+
 > Analysez le code source à la recherche d'une liste d'origines CORS contournable, ou évaluez une seule valeur d'origine face à un accès trop permissif, en ligne de commande.
 
 Canonique: https://lagune.ai/fr-FR/docs/hooks/cors

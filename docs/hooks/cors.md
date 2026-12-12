@@ -3,7 +3,7 @@
 > Scan source for a bypassable CORS origin allowlist, or score a single origin value for over-permissive access, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/cors
-Last updated: 2026-11-04
+Last updated: 2026-12-12
 
 The `cors` hook is the deterministic engine behind the [`http-request` specialization](https://lagune.ai/docs/catalog), and you can run it yourself. It works in two modes from one command: a **scan** that sweeps source for a **bypassable origin allowlist** (a host-validation regex an attacker host slips past), and a **score** that rates a single **CORS origin** value as `wildcard`, `null`, or `safe`.
 
@@ -29,16 +29,22 @@ npx lagune read cors --dir src/server
 npx lagune read cors --file internal/auth/origin.go
 ```
 
-It lists each bypassable allowlist under one header, grouped by file. A host validator whose `.+`/`.*` sits in the authority segment before the trusted-host suffix (`^https?://.+\.trusted\.com`) lets an attacker host like `your-site.com.attacker.com` slip past.
+It lists each bypassable allowlist under one header, grouped by file, and names every way an attacker host slips past it:
+
+| Reason                            | Pattern                       | Value that passes                 |
+| --------------------------------- | ----------------------------- | --------------------------------- |
+| `greedy wildcard before the host` | `^https?://.+\.trusted\.com$` | `https://evil.io/x.trusted.com`   |
+| `host open at the end`            | `^https://app\.example\.com`  | `https://app.example.com.evil.io` |
+| `unescaped dot in the host`       | `^https://app.example.com$`   | `https://appxexample.com`         |
 
 ```text
-Origin-allowlist patterns with a greedy wildcard (bypassable, review):
+Origin-allowlist patterns to review manually:
 
 internal/auth/origin.go
-  ^https?://.+\.trusted\.com
+  ^https?://.+\.trusted\.com (greedy wildcard before the host, host open at the end)
 ```
 
-This is a review lead, not a closed finding: whether the regex gates a real trust decision is undecidable from the text, so a scan never changes the exit code. Read each and confirm the allowlist compares by full equality. When nothing is found, it prints a single line.
+The host counts as closed when a `$`, a port, a path, or a group that requires one of them follows it. A call that matches the whole value, such as **Java**'s `matches` or **Python**'s `fullmatch`, closes it on its own. This is a review lead, not a closed finding: whether the regex gates a real trust decision is undecidable from the text, so a scan never changes the exit code. Read each and confirm the allowlist compares by full equality. When nothing is found, it prints a single line.
 
 ```bash
 npx lagune read cors --dir src/clean
@@ -109,7 +115,7 @@ npx lagune write add --ignore test/fixtures --checker cors
 
 **What it does not cover**
 
-The scan reads the **bypassable-regex** shape, and `--origin` scores origin **values**. Two source-level patterns stay out of reach: reflection of the request's `Origin` (the server echoes the incoming `Origin` back, or pairs it with credentials), and a permissive `endsWith`/substring allowlist. Recognize them in the code and treat them as the [`http-request` specialization](https://lagune.ai/docs/catalog) describes.
+The scan reads **bypassable regex** allowlists, and `--origin` scores origin **values**. Two source-level patterns stay out of reach: reflection of the request's `Origin` (the server echoes the incoming `Origin` back, or pairs it with credentials), and a permissive `endsWith`/substring allowlist. Recognize them in the code and treat them as the [`http-request` specialization](https://lagune.ai/docs/catalog) describes.
 
 ## Frequently Asked Questions
 
@@ -119,4 +125,4 @@ Sandboxed iframes and some redirects send Origin: null, so an allowlist that tru
 
 ### How do I catch a bypassable CORS origin allowlist?
 
-Run npx lagune read cors over the codebase. It flags a host-validation regex whose greedy wildcard sits before the trusted suffix, so an attacker host like your-site.com.attacker.com slips past.
+Run npx lagune read cors over the codebase. It flags a host-validation regex an attacker host slips past: a greedy wildcard before the trusted suffix, a host left open at the end so your-site.com.attacker.com passes, or an unescaped dot in the host.

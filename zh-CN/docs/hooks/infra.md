@@ -1,5 +1,7 @@
 # infra hook：检测 IaC 配置错误
 
+> 本页内容已落后于英文版本。[阅读原文](https://lagune.ai/docs/hooks/infra)。
+
 > 在命令行中扫描 Terraform、Dockerfile 和 GitHub Actions 中的配置错误，或评估单个代码片段。
 
 规范链接: https://lagune.ai/zh-CN/docs/hooks/infra

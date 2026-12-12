@@ -43,7 +43,7 @@ Canonical: https://lagune.ai/ar-AE/docs
 **معلومة**
 
 - يعمل **Lagune** على **Node.js** في الخلفية، لكنك تستخدم أي لغة برمجة تريدها.
-- للعمل دون اتصال بالإنترنت تمامًا، ثبّت **Lagune** في مشروعك عبر `npm i -D lagune@0.22.0`.
+- للعمل دون اتصال بالإنترنت تمامًا، ثبّت **Lagune** في مشروعك عبر `npm i -D lagune@0.23.0`.
 
 ## الفئات
 
@@ -395,7 +395,7 @@ codex plugin marketplace upgrade lagune
 لا تملك بيئة العزل في **Codex** وصولًا إلى الشبكة. ثبّت المحرك في مشروعك من طرفيتك، مرة واحدة وبعد كل تحديث:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## الأسئلة الشائعة
@@ -414,7 +414,7 @@ npm i -D lagune@0.22.0
 
 ### هل يعمل Lagune داخل بيئة العزل في Codex؟
 
-نعم، بعد أن تثبّت المحرك في مشروعك عبر npm i -D lagune@0.22.0 من طرفيتك، مرة واحدة وبعد كل تحديث.
+نعم، بعد أن تثبّت المحرك في مشروعك عبر npm i -D lagune@0.23.0 من طرفيتك، مرة واحدة وبعد كل تحديث.
 
 ---
 
@@ -915,7 +915,7 @@ muse plugins install lagune@lagune
 لا تستطيع بيئة العزل في **Muse Code** تنزيل المحرك. ثبّته في مشروعك من طرفيتك، مرة واحدة وبعد كل تحديث:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## الأسئلة الشائعة
@@ -934,7 +934,7 @@ npm i -D lagune@0.22.0
 
 ### هل يعمل Lagune داخل بيئة العزل في Muse Code؟
 
-نعم، بعد أن تثبّت المحرك في مشروعك عبر npm i -D lagune@0.22.0 من طرفيتك، مرة واحدة وبعد كل تحديث.
+نعم، بعد أن تثبّت المحرك في مشروعك عبر npm i -D lagune@0.23.0 من طرفيتك، مرة واحدة وبعد كل تحديث.
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 لتحديث **Lagune**، ثبّت الإصدار الجديد فوق القديم، مع إضافة `-g` إن كنت ثبّته لكل مشاريعك:
 
 ```bash
-opencode plugin lagune@0.22.0 --force
+opencode plugin lagune@0.23.0 --force
 ```
 
 ## الأوامر
@@ -1016,7 +1016,7 @@ opencode plugin lagune@0.22.0 --force
 
 ### كيف أحدّث Lagune على OpenCode؟
 
-في OpenCode 2.x، شغّل opencode plugin update lagune، ثم opencode reload. وفي OpenCode 1.x، شغّل opencode plugin lagune@0.22.0 --force.
+في OpenCode 2.x، شغّل opencode plugin update lagune، ثم opencode reload. وفي OpenCode 1.x، شغّل opencode plugin lagune@0.23.0 --force.
 
 ### كيف أشغّل أوامر Lagune على OpenCode؟
 
@@ -1232,7 +1232,7 @@ gh skill update --all
 في بيئة عزل دون وصول إلى الشبكة، لا تستطيع الأوامر تنزيل المحرك. ثبّته في مشروعك من طرفيتك، مرة واحدة وبعد كل تحديث:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## الأسئلة الشائعة
@@ -2448,6 +2448,8 @@ npx lagune write add --ignore test/fixtures --checker agent
 
 # hook cors: دقّق مصادر CORS
 
+> هذه الصفحة أقدم من نسختها الإنجليزية. [اقرأ النسخة الأصلية](https://lagune.ai/docs/hooks/cors).
+
 > افحص الكود المصدري بحثًا عن قائمة سماح لمصادر CORS يمكن تجاوزها، أو قيّم قيمة مصدر واحدة بحثًا عن وصول متساهل أكثر من اللازم، من سطر الأوامر.
 
 Canonical: https://lagune.ai/ar-AE/docs/hooks/cors
@@ -2574,6 +2576,8 @@ npx lagune write add --ignore test/fixtures --checker cors
 ---
 
 # hook crypto: اكتشف التشفير الضعيف
+
+> هذه الصفحة أقدم من نسختها الإنجليزية. [اقرأ النسخة الأصلية](https://lagune.ai/docs/hooks/crypto).
 
 > افحص قاعدة الكود بحثًا عن عناصر التشفير الضعيفة، أو قيّم مقتطفًا واحدًا، من سطر الأوامر.
 
@@ -2777,6 +2781,8 @@ CVSS v4.0 فقط: يُرفض متجه v2.0 أو v3.0 أو v3.1 بدلًا من �
 ---
 
 # hook infra: اكتشف أخطاء إعداد IaC
+
+> هذه الصفحة أقدم من نسختها الإنجليزية. [اقرأ النسخة الأصلية](https://lagune.ai/docs/hooks/infra).
 
 > افحص ملفات Terraform و Dockerfiles و GitHub Actions بحثًا عن أخطاء الإعداد، أو قيّم مقتطفًا واحدًا، من سطر الأوامر.
 
@@ -3806,7 +3812,7 @@ Canonical: https://lagune.ai/ar-AE/docs/examples/scheduled-audits
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.22.0
+    - wellwelwel/lagune@v0.23.0
   network:
     allowed:
       - defaults

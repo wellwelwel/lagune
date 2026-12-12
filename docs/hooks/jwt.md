@@ -3,7 +3,7 @@
 > Sweep a codebase for JWT verification with an unsafe or missing algorithm pin, or score a single call, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/jwt
-Last updated: 2026-12-10
+Last updated: 2026-12-12
 
 The `jwt` hook flags **JWT verification without an algorithm pin**, the algorithm-confusion hole where a verifier trusts the token's own `alg` header, and **verification turned off entirely**. It is **language-aware**, reading each file by its own JWT library, and it is the deterministic engine behind the [`federation` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -25,16 +25,16 @@ npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, options={"verify_s
 npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, algorithms=["HS256"])'                # => safe
 ```
 
-Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: whether one is needed depends on what the resolved release does with the key the call passes: jsonwebtoken and jose tie the algorithm to the key, PyJWT 2 and later require a list, and jsonwebtoken before 9 accepts `none` when the key is empty, so confirm the release the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
+Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`, written in the call or in a name the file declares) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call with no allowlist the file can read, in the call or in a name it declares, or one that reads `alg` from a key or a config, is listed under **JWT verification to review manually** and never fails the run: whether it is a risk depends on where that `alg` comes from and on what the resolved release does with the key the call passes. **jsonwebtoken** 9 ties the algorithm to the key, **PyJWT** 2 and later require a list, and **ruby-jwt** accepts only `HS256` without one, while **jsonwebtoken** before 9 accepts `none` when the key is empty and **python-jose** before 3.4.0 can verify an `HS256` token with an OpenSSH ECDSA public key, so confirm the release the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
 
 ## How to read the verdict
 
-| Verdict    | Meaning                                                                                                                                         |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unsafe`   | A verify call with an unsafe allowlist, including one read from the token's own header, or with verification disabled.                          |
-| `unpinned` | A verify call with no allowlist in the call or where the snippet declares its options, where the library may need one. A lead, never a failure. |
-| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                                                       |
-| `invalid`  | The snippet contains no recognizable verify call to judge.                                                                                      |
+| Verdict    | Meaning                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsafe`   | A verify call with an unsafe allowlist, including one read from the token's own header, or with verification disabled.                                         |
+| `unpinned` | A verify call with no allowlist the snippet can read, or one that reads `alg` from a key or a config, where the library may need one. A lead, never a failure. |
+| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                                                                      |
+| `invalid`  | The snippet contains no recognizable verify call to judge.                                                                                                     |
 
 ### CLI options
 
@@ -71,9 +71,9 @@ The scan reads these libraries, keyed by file extension. Because some pin the al
 
 | Language                    | Library                 | Leads a no-allowlist call as unpinned?                          | Always flags                                    |
 | --------------------------- | ----------------------- | --------------------------------------------------------------- | ----------------------------------------------- |
-| **JavaScript / TypeScript** | jsonwebtoken, jose      | Yes                                                             | `none`, asymmetric+HMAC mix                     |
+| **JavaScript / TypeScript** | jsonwebtoken, jose      | Yes for **jsonwebtoken**, no for **jose** (key-derived)         | `none`, asymmetric+HMAC mix                     |
 | **Python**                  | PyJWT, python-jose      | Yes (PyJWT requires it, python-jose defaults `algorithms=None`) | `none`, `verify_signature: False`               |
-| **Go**                      | golang-jwt              | Yes (no `WithValidMethods`)                                     | `none`, `ParseUnverified`                       |
+| **Go**                      | golang-jwt              | Yes (no `WithValidMethods` or `token.Method` check)             | `none`, `ParseUnverified`                       |
 | **Ruby**                    | ruby-jwt                | Yes                                                             | `none`, `verify = false`                        |
 | **Java / Kotlin**           | jjwt, nimbus            | No (key-derived)                                                | `none`, an unsigned/`unsecured` parser          |
 | **PHP**                     | firebase/php-jwt        | No (`Key` carries the alg)                                      | `none`                                          |

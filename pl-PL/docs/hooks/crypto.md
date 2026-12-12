@@ -1,5 +1,7 @@
 # Hook crypto: Wykrywanie słabej kryptografii
 
+> Ta strona jest nieaktualna w porównaniu z wersją angielską. [Przeczytaj wersję oryginalną](https://lagune.ai/docs/hooks/crypto).
+
 > Przeszukaj bazę kodu pod kątem słabych prymitywów kryptograficznych albo oceń pojedynczy fragment kodu z wiersza poleceń.
 
 Adres kanoniczny: https://lagune.ai/pl-PL/docs/hooks/crypto

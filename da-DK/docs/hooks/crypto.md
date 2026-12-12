@@ -1,5 +1,7 @@
 # Hook crypto: find svag kryptografi
 
+> Denne side er forældet i forhold til den engelske version. [Læs den originale version](https://lagune.ai/docs/hooks/crypto).
+
 > Gennemsøg en kodebase for svage kryptografiske primitiver, eller vurdér et enkelt kodeuddrag, fra kommandolinjen.
 
 Kanonisk URL: https://lagune.ai/da-DK/docs/hooks/crypto

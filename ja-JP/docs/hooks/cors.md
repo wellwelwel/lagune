@@ -1,5 +1,7 @@
 # cors フック：CORS オリジンを監査する
 
+> このページは英語版より古くなっています。[原文を読む](https://lagune.ai/docs/hooks/cors)。
+
 > コマンドラインから、ソースコードをスキャンして回避可能な CORS オリジン許可リストを探したり、1 つのオリジン値の許可範囲が広すぎないかを判定したりできます。
 
 正規 URL: https://lagune.ai/ja-JP/docs/hooks/cors

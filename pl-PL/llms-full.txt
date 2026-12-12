@@ -43,7 +43,7 @@ Podoba ci się **Lagune**? [Zostaw nam ⭐ w serwisie **GitHub**](https://github
 **Informacja**
 
 - **Lagune** działa pod maską na **Node.js**, ale ty pracujesz w dowolnym języku.
-- Aby pracować całkowicie offline, zainstaluj **Lagune** w swoim projekcie poleceniem `npm i -D lagune@0.22.0`.
+- Aby pracować całkowicie offline, zainstaluj **Lagune** w swoim projekcie poleceniem `npm i -D lagune@0.23.0`.
 
 ## Kategorie
 
@@ -395,7 +395,7 @@ Wpisz `$` i polecenie poprzedzone nazwą wtyczki, a po nim własny tekst, na prz
 Sandbox agenta **Codex** nie ma dostępu do sieci. Zainstaluj silnik w projekcie z własnego terminala, raz, a potem po każdej aktualizacji:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Najczęściej zadawane pytania
@@ -414,7 +414,7 @@ Wpisz $ i polecenie poprzedzone nazwą wtyczki, a po nim własny tekst, na przyk
 
 ### Czy Lagune działa w sandboxie agenta Codex?
 
-Tak, gdy zainstalujesz silnik w projekcie poleceniem npm i -D lagune@0.22.0 z własnego terminala, raz, a potem po każdej aktualizacji.
+Tak, gdy zainstalujesz silnik w projekcie poleceniem npm i -D lagune@0.23.0 z własnego terminala, raz, a potem po każdej aktualizacji.
 
 ---
 
@@ -915,7 +915,7 @@ Wpisuj nazwy poleceń, na przykład `/lagune-charter`, albo poprzedzaj je nazwą
 Sandbox **Muse Code** nie może pobrać silnika. Zainstaluj go w swoim projekcie z własnego terminala, raz, a potem po każdej aktualizacji:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Najczęściej zadawane pytania
@@ -934,7 +934,7 @@ Wpisuj ich nazwy, na przykład /lagune-charter, albo poprzedzaj je nazwą wtyczk
 
 ### Czy Lagune działa w sandboxie Muse Code?
 
-Tak, gdy zainstalujesz silnik w swoim projekcie poleceniem npm i -D lagune@0.22.0 z własnego terminala, raz, a potem po każdej aktualizacji.
+Tak, gdy zainstalujesz silnik w swoim projekcie poleceniem npm i -D lagune@0.23.0 z własnego terminala, raz, a potem po każdej aktualizacji.
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 Aby zaktualizować wtyczkę **Lagune**, zainstaluj nową wersję w miejsce starej, dodając `-g`, jeśli wtyczka jest zainstalowana dla wszystkich twoich projektów:
 
 ```bash
-opencode plugin lagune@0.22.0 --force
+opencode plugin lagune@0.23.0 --force
 ```
 
 ## Polecenia
@@ -1016,7 +1016,7 @@ W OpenCode 2.x uruchom opencode plugin add lagune. W OpenCode 1.x uruchom openco
 
 ### Jak zaktualizować wtyczkę Lagune w OpenCode?
 
-W OpenCode 2.x uruchom opencode plugin update lagune, a następnie opencode reload. W OpenCode 1.x uruchom opencode plugin lagune@0.22.0 --force.
+W OpenCode 2.x uruchom opencode plugin update lagune, a następnie opencode reload. W OpenCode 1.x uruchom opencode plugin lagune@0.23.0 --force.
 
 ### Jak uruchamiać polecenia Lagune w OpenCode?
 
@@ -1232,7 +1232,7 @@ Uruchom `gh skill update --all` i przeczytaj cały wynik polecenia, w razie potr
 W sandboxie bez dostępu do sieci polecenia nie mogą pobrać silnika. Zainstaluj go w swoim projekcie z własnego terminala, raz, a potem po każdej aktualizacji:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Najczęściej zadawane pytania
@@ -2448,6 +2448,8 @@ Agenta bez limitu można wciągnąć w niekończącą się rekurencję, nieogran
 
 # Hook cors: Audyt originów CORS
 
+> Ta strona jest nieaktualna w porównaniu z wersją angielską. [Przeczytaj wersję oryginalną](https://lagune.ai/docs/hooks/cors).
+
 > Przeszukaj kod źródłowy pod kątem listy dozwolonych originów CORS, którą da się obejść, albo oceń z wiersza poleceń, czy pojedyncza wartość originu nie daje zbyt szerokiego dostępu.
 
 Adres kanoniczny: https://lagune.ai/pl-PL/docs/hooks/cors
@@ -2574,6 +2576,8 @@ Uruchom npx lagune read cors na bazie kodu. Hook zgłasza wyrażenie regularne w
 ---
 
 # Hook crypto: Wykrywanie słabej kryptografii
+
+> Ta strona jest nieaktualna w porównaniu z wersją angielską. [Przeczytaj wersję oryginalną](https://lagune.ai/docs/hooks/crypto).
 
 > Przeszukaj bazę kodu pod kątem słabych prymitywów kryptograficznych albo oceń pojedynczy fragment kodu z wiersza poleceń.
 
@@ -2777,6 +2781,8 @@ Objaśnia każdą metrykę prostymi słowami i pokazuje wynik Base obok wyniku o
 ---
 
 # Hook infra: Wykrywanie błędnej konfiguracji IaC
+
+> Ta strona jest nieaktualna w porównaniu z wersją angielską. [Przeczytaj wersję oryginalną](https://lagune.ai/docs/hooks/infra).
 
 > Przeszukuj Terraform, pliki Dockerfile i GitHub Actions pod kątem błędnej konfiguracji albo oceniaj pojedynczy fragment kodu z wiersza poleceń.
 
@@ -3806,7 +3812,7 @@ Zaplanuj samodzielny audyt projektu z **Lagune**, który albo zgłasza to, co zn
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.22.0
+    - wellwelwel/lagune@v0.23.0
   network:
     allowed:
       - defaults

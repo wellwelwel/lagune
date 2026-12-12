@@ -1,5 +1,7 @@
 # Hook crypto : détecter la cryptographie faible
 
+> Cette page n'est plus à jour par rapport à sa version anglaise. [Lire la version originale](https://lagune.ai/docs/hooks/crypto).
+
 > Analysez une base de code à la recherche de primitives cryptographiques faibles, ou évaluez un seul extrait, en ligne de commande.
 
 Canonique: https://lagune.ai/fr-FR/docs/hooks/crypto

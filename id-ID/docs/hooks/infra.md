@@ -1,5 +1,7 @@
 # Hook infra: deteksi miskonfigurasi IaC
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/infra).
+
 > Pindai Terraform, Dockerfile, dan GitHub Actions untuk menemukan miskonfigurasi, atau nilai satu potongan kode, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/infra

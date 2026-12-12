@@ -1,5 +1,7 @@
 # Hook infra: find fejlkonfiguration i IaC
 
+> Denne side er forældet i forhold til den engelske version. [Læs den originale version](https://lagune.ai/docs/hooks/infra).
+
 > Gennemsøg Terraform, Dockerfiles og GitHub Actions for fejlkonfiguration, eller vurdér et enkelt kodeuddrag, fra kommandolinjen.
 
 Kanonisk URL: https://lagune.ai/da-DK/docs/hooks/infra

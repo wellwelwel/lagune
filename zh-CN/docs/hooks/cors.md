@@ -1,5 +1,7 @@
 # cors hook：审计 CORS 源
 
+> 本页内容已落后于英文版本。[阅读原文](https://lagune.ai/docs/hooks/cors)。
+
 > 在命令行中扫描源代码里可被绕过的 CORS 源白名单，或评估单个源值是否放行过宽。
 
 规范链接: https://lagune.ai/zh-CN/docs/hooks/cors

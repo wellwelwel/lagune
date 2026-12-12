@@ -1,5 +1,7 @@
 # cors hook'u: CORS kökenlerini denetleyin
 
+> Bu sayfa İngilizce sürümünün gerisinde kaldı. [Orijinal sürümü okuyun](https://lagune.ai/docs/hooks/cors).
+
 > Kaynak kodu atlatılabilir bir CORS köken izin listesine karşı tarayın ya da tek bir köken değerini aşırı serbest erişime karşı doğrudan komut satırından puanlayın.
 
 Kanonik URL: https://lagune.ai/tr-TR/docs/hooks/cors

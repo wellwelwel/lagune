@@ -3,7 +3,7 @@
 > Sweep a codebase for ReDoS-prone regex, or score a single pattern, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/regex
-Last updated: 2026-11-16
+Last updated: 2026-12-12
 
 The `regex` hook is the deterministic regex-safety engine the [`regex` specialization](https://lagune.ai/docs/catalog) runs, and you can run it yourself. It works in two modes from one command: a **scan** that sweeps a codebase for **ReDoS**-prone and runtime-built patterns, and a **check** that scores a single pattern you hand it.
 
@@ -153,13 +153,15 @@ The scan reads these languages, keyed by file extension, each by its own rules s
 | 24  | **D**                       | `.d`                                                                                                         |
 | 25  | **Perl**                    | `.pl`, `.pm`                                                                                                 |
 
+The scan judges each pattern with the flags its code gives it: a literal's own flags or modifiers (**Ruby**'s `m` read as a dot that matches a line break), and the flag constants a call passes, such as `re.IGNORECASE`, `Pattern.CASE_INSENSITIVE`, `RegexOption.IGNORE_CASE`, or `RegexOptions.IgnoreCase`. **Go**'s `regexp`, **Rust**'s `regex`, an **RE2** binding (`re2j` in **Java**, `re2` in **Python**, `RE2` in **JavaScript** and **Ruby**), and a **.NET** regex built with `RegexOptions.NonBacktracking` match in linear time, and so does **Ruby** 3.2 or later, as `.ruby-version` or the Gemfile pins it, wherever `Regexp.linear_time?` holds. The scan never fails a pattern they run. A **Go** package or a **Rust** crate that brings a backtracking library (`regexp2`, a PCRE or Oniguruma binding, `fancy_regex`, `regress`) is judged like any other, and a file of it that does not import that library itself lists its patterns as unconfirmed.
+
 **Best-effort, not exhaustive**
 
 It reads source as text, so it cannot judge a pattern assembled at runtime, and a pattern spread across lines, hidden behind an alias, held in a list, passed through a function's parameter, or written in a form it does not recognize can slip past. Treat the sections as a strong starting point, not a complete inventory, and keep reading the code for what they cannot reach.
 
 ## Check a single pattern
 
-Pass `--pattern` with the pattern's source to score it. The hook prints one word: `safe`, `unsafe`, `undetermined` when the analysis reaches its work cap before settling the pattern, or `invalid regex`. Repeat `--pattern` to score several at once, one verdict per pattern, in order.
+Pass `--pattern` with the pattern's source to score it. The hook prints one word: `safe`, `unsafe`, `undetermined` when the analysis reaches its work cap before settling the pattern, or `invalid regex`. Repeat `--pattern` to score several at once, one verdict per pattern, in order. A pattern written in **Python** or PCRE spelling, with a named group `(?P<name>…)`, flags set inline at its start such as `(?i)`, or `\A` and `\z` around it, is read as **JavaScript** spells it, while verbose mode `(?x)`, an atomic group, and a possessive quantifier read `invalid regex`.
 
 **One pattern**
 

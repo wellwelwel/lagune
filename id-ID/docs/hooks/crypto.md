@@ -1,5 +1,7 @@
 # Hook crypto: deteksi kriptografi lemah
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/crypto).
+
 > Pindai basis kode untuk menemukan primitif kriptografi yang lemah, atau nilai satu potongan kode, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/crypto

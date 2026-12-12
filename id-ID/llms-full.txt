@@ -43,7 +43,7 @@ Suka **Lagune**? [Beri kami ⭐ di **GitHub**](https://github.com/wellwelwel/lag
 **Info**
 
 - Di balik layar, **Lagune** berjalan di **Node.js**, tetapi Anda bebas memakai bahasa apa pun.
-- Untuk menjalankannya sepenuhnya offline, instal **Lagune** di proyek Anda dengan `npm i -D lagune@0.22.0`.
+- Untuk menjalankannya sepenuhnya offline, instal **Lagune** di proyek Anda dengan `npm i -D lagune@0.23.0`.
 
 ## Kategori
 
@@ -395,7 +395,7 @@ Ketik `$` dan perintah dengan nama plugin di depannya, diikuti input Anda, misal
 Sandbox **Codex** tidak punya akses jaringan. Instal engine di proyek Anda dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Pertanyaan yang sering diajukan
@@ -414,7 +414,7 @@ Ketik $ dan perintah dengan nama plugin di depannya, diikuti input Anda, misalny
 
 ### Apakah Lagune berfungsi di dalam sandbox Codex?
 
-Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.22.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
+Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.23.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
 
 ---
 
@@ -915,7 +915,7 @@ Ketik perintah dengan namanya, misalnya `/lagune-charter`, atau dengan nama plug
 Sandbox **Muse Code** tidak bisa mengunduh engine. Instal engine di proyek Anda dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Pertanyaan yang sering diajukan
@@ -934,7 +934,7 @@ Ketik perintah dengan namanya, misalnya /lagune-charter, atau dengan nama plugin
 
 ### Apakah Lagune berfungsi di dalam sandbox Muse Code?
 
-Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.22.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
+Ya, setelah Anda menginstal engine di proyek Anda dengan npm i -D lagune@0.23.0 dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan.
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 Untuk memperbarui **Lagune**, instal rilis baru di atas rilis lama, dengan menambahkan `-g` jika Anda menginstalnya di semua proyek Anda:
 
 ```bash
-opencode plugin lagune@0.22.0 --force
+opencode plugin lagune@0.23.0 --force
 ```
 
 ## Perintah
@@ -1016,7 +1016,7 @@ Di OpenCode 2.x, jalankan opencode plugin add lagune. Di OpenCode 1.x, jalankan 
 
 ### Bagaimana cara memperbarui Lagune di OpenCode?
 
-Di OpenCode 2.x, jalankan opencode plugin update lagune, lalu opencode reload. Di OpenCode 1.x, jalankan opencode plugin lagune@0.22.0 --force.
+Di OpenCode 2.x, jalankan opencode plugin update lagune, lalu opencode reload. Di OpenCode 1.x, jalankan opencode plugin lagune@0.23.0 --force.
 
 ### Bagaimana cara menjalankan perintah Lagune di OpenCode?
 
@@ -1232,7 +1232,7 @@ Jalankan `gh skill update --all` dan baca seluruh output-nya, alihkan dulu ke fi
 Di sandbox tanpa akses jaringan, perintah tidak bisa mengunduh engine. Instal engine di proyek Anda dari terminal Anda sendiri, sekali di awal dan lagi setelah setiap pembaruan:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Pertanyaan yang sering diajukan
@@ -2448,6 +2448,8 @@ Agen tanpa batas bisa digiring ke rekursi, biaya, atau eskalasi prompt injection
 
 # Hook cors: audit origin CORS
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/cors).
+
 > Pindai kode sumber untuk menemukan daftar izin origin CORS yang bisa ditembus, atau nilai apakah satu origin memberi akses yang terlalu longgar, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/cors
@@ -2574,6 +2576,8 @@ Jalankan npx lagune read cors di basis kode Anda. Hook ini menandai regex valida
 ---
 
 # Hook crypto: deteksi kriptografi lemah
+
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/crypto).
 
 > Pindai basis kode untuk menemukan primitif kriptografi yang lemah, atau nilai satu potongan kode, langsung dari command line.
 
@@ -2777,6 +2781,8 @@ Flag ini menjelaskan setiap metrik dalam bahasa sederhana dan menampilkan skor B
 ---
 
 # Hook infra: deteksi miskonfigurasi IaC
+
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/infra).
 
 > Pindai Terraform, Dockerfile, dan GitHub Actions untuk menemukan miskonfigurasi, atau nilai satu potongan kode, langsung dari command line.
 
@@ -3806,7 +3812,7 @@ Jadwalkan **Lagune** untuk mengaudit proyek Anda secara mandiri, entah hanya mel
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.22.0
+    - wellwelwel/lagune@v0.23.0
   network:
     allowed:
       - defaults

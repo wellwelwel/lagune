@@ -1,5 +1,7 @@
 # crypto hook：检测弱加密
 
+> 本页内容已落后于英文版本。[阅读原文](https://lagune.ai/docs/hooks/crypto)。
+
 > 在命令行中扫描代码库里的弱加密原语，或评估单个代码片段。
 
 规范链接: https://lagune.ai/zh-CN/docs/hooks/crypto

@@ -1,5 +1,7 @@
 # infra हुक: IaC की ग़लत कॉन्फ़िगरेशन पकड़ें
 
+> यह पेज अपने अंग्रेज़ी संस्करण से पुराना है। [मूल संस्करण पढ़ें](https://lagune.ai/docs/hooks/infra)।
+
 > कमांड लाइन से Terraform, Dockerfile और GitHub Actions में ग़लत कॉन्फ़िगरेशन खोजें, या कोड के किसी एक टुकड़े को स्कोर दें।
 
 कैनोनिकल: https://lagune.ai/hi-IN/docs/hooks/infra

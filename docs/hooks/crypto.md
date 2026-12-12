@@ -3,7 +3,7 @@
 > Sweep a codebase for weak cryptographic primitives, or score a single snippet, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/crypto
-Last updated: 2026-11-04
+Last updated: 2026-12-12
 
 The `crypto` hook flags **weak cryptographic primitives** at the call site: a deprecated cipher, an insecure mode, or a broken digest. It is **language-aware**, reading each file by its own rules so a Python construct is never flagged on a Rust file, and it is the deterministic engine behind the [`crypto` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -25,16 +25,16 @@ npx lagune read crypto --lang python --pattern 'hashlib.md5(data)'              
 npx lagune read crypto --lang go --pattern 'sha256.Sum256(data)'                    # => safe
 ```
 
-The scan prints up to two sections. **Weak cryptography found** is the finding set (DES/3DES/RC4/Blowfish/RC2, ECB mode): each is a broken cipher primitive, so the hook exits non-zero. **Cryptography to review manually** is a lead set it cannot judge alone: an MD5/SHA-1 digest (broken for security use, but legitimate as a plain checksum, so intent decides), a non-cryptographic RNG in a security context, or a timing-unsafe comparison. A clean run prints `no weak cryptography found`.
+The scan prints up to two sections. **Weak cryptography found** is the finding set (DES/3DES/RC4/Blowfish/RC2, ECB mode, textbook RSA with no padding): each is a broken cipher primitive, so the hook exits non-zero. **Cryptography to review manually** is a lead set it cannot judge alone: an MD5/SHA-1 digest (broken for security use, but legitimate as a plain checksum, so intent decides), a non-cryptographic RNG in a security context, a variable-time comparison of a MAC, digest, or signature, named alone or inside a compound name such as `expectedSignature`, other than one against a literal alone such as `null` or a quoted string, or RSA encryption with PKCS#1 v1.5 padding, which falls to a padding oracle only where a decryption error shows. A clean run prints `no weak cryptography found`.
 
 ## How to read the verdict
 
-| Verdict   | Meaning                                                                                               |
-| --------- | ----------------------------------------------------------------------------------------------------- |
-| `weak`    | The snippet uses a broken cipher primitive (DES/3DES, RC4, Blowfish, RC2, or ECB mode).               |
-| `review`  | An intent-dependent primitive: an MD5/SHA-1 digest, or a non-cryptographic RNG in a security context. |
-| `safe`    | The snippet uses crypto, and no weak primitive was found.                                             |
-| `invalid` | The snippet contains no recognizable cryptographic construct to judge.                                |
+| Verdict   | Meaning                                                                                                                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `weak`    | The snippet uses a broken cipher primitive (DES/3DES, RC4, Blowfish, RC2, ECB mode, or RSA with no padding).                                                                                              |
+| `review`  | An intent-dependent construct: an MD5/SHA-1 digest, a non-cryptographic RNG in a security context, a variable-time comparison of a MAC, digest, or signature, or RSA encryption with PKCS#1 v1.5 padding. |
+| `safe`    | The snippet uses crypto, and no weak primitive was found.                                                                                                                                                 |
+| `invalid` | The snippet contains no recognizable cryptographic construct to judge.                                                                                                                                    |
 
 ### CLI options
 
@@ -69,17 +69,17 @@ npx lagune write add --ignore test/fixtures --checker crypto
 
 The scan reads these languages, keyed by file extension, each checked against its own cryptographic APIs.
 
-| Language                    | Weak ciphers (finding) & digests/RNG (review)                                                               |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **JavaScript / TypeScript** | `createCipher`, `CryptoJS.DES/RC4`, quoted `*-ecb`; MD5/SHA-1 `createHash`/`subtle.digest`; `Math.random()` |
-| **Python**                  | pycryptodome `DES/ARC4/Blowfish.new`, `algorithms.TripleDES`, `MODE_ECB`; `hashlib.md5/sha1`; `random.*`    |
-| **Go**                      | `des.NewCipher`, `rc4.NewCipher`, `blowfish.NewCipher`, `NewECBEncrypter`; `md5/sha1.Sum`; `math/rand`      |
-| **Java / Kotlin**           | `Cipher.getInstance("DES"/…/ECB")`; `MessageDigest.getInstance("MD5")`, `HmacMD5`; `java.util.Random`       |
-| **PHP**                     | `openssl_encrypt("des-…"/"…-ecb")`, `mcrypt_*`; `md5()`/`sha1()`, `hash("md5", …)`; `rand()`/`mt_rand()`    |
-| **Ruby**                    | `OpenSSL::Cipher.new("des-…")`, `:ECB`; `Digest::MD5/SHA1`; `rand()`/`Random`                               |
-| **Rust**                    | `Rc4::`, `Blowfish::`, `des::`, `ecb::`; `Md5::`, `Sha1::`, `Hmac<Md5>`; `SmallRng`/`XorShiftRng`           |
-| **C#**                      | `DES/TripleDES/RC2.Create`, `CipherMode.ECB`; `MD5/SHA1.Create`, `HMACMD5`; `new Random()`                  |
-| **C / C++**                 | OpenSSL `DES_*`/`RC4`/`EVP_des_*`, `EVP_*_ecb`; `MD5()`/`SHA1()`, `EVP_md5`; `rand()`/`random()`            |
+| Language                    | Weak ciphers (finding) & leads (review)                                                                                                                                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **JavaScript / TypeScript** | `createCipher`, `CryptoJS.DES/RC4`, quoted `*-ecb`, `RSA_NO_PADDING` at an RSA call; MD5/SHA-1 `createHash`/`subtle.digest`; `Math.random()`; `RSA_PKCS1_PADDING` at `publicEncrypt`/`privateDecrypt`                                               |
+| **Python**                  | pycryptodome `DES/ARC4/Blowfish.new`, `algorithms.TripleDES`, `MODE_ECB`; `hashlib.md5/sha1`; `random.*`; `padding.PKCS1v15()` in `encrypt`/`decrypt`, `Crypto.Cipher.PKCS1_v1_5`                                                                   |
+| **Go**                      | `des.NewCipher`, `rc4.NewCipher`, `blowfish.NewCipher`, `NewECBEncrypter`; `md5/sha1.Sum`; `math/rand`; `rsa.EncryptPKCS1v15`/`DecryptPKCS1v15`                                                                                                     |
+| **Java / Kotlin**           | `Cipher.getInstance("DES"/…/ECB")` or with no mode (`"AES"`, which the default provider runs as ECB), `"RSA/…/NoPadding"`; `MessageDigest.getInstance("MD5")`, `HmacMD5`; `java.util.Random`; `Cipher.getInstance("RSA")` or `"RSA/…/PKCS1Padding"` |
+| **PHP**                     | `openssl_encrypt("des-…"/"…-ecb")`, `mcrypt_*`, `OPENSSL_NO_PADDING` at an RSA call; `md5()`/`sha1()`, `hash("md5", …)`; `rand()`/`mt_rand()`; `openssl_public_encrypt`/`openssl_private_decrypt` without OAEP                                      |
+| **Ruby**                    | `OpenSSL::Cipher.new("des-…")`, `:ECB`, `RSA::NO_PADDING` at an RSA call; `Digest::MD5/SHA1`; `rand()`/`Random`; `public_encrypt`/`private_decrypt` without OAEP                                                                                    |
+| **Rust**                    | `Rc4::`, `Blowfish::`, `des::`, `ecb::`; `Md5::`, `Sha1::`, `Hmac<Md5>`; `SmallRng`/`XorShiftRng`; `Pkcs1v15Encrypt`                                                                                                                                |
+| **C#**                      | `DES/TripleDES/RC2.Create`, `CipherMode.ECB`; `MD5/SHA1.Create`, `HMACMD5`; `new Random()`; `RSAEncryptionPadding.Pkcs1` or `Encrypt(…, false)`                                                                                                     |
+| **C / C++**                 | OpenSSL `DES_*`/`RC4`/`EVP_des_*`, `EVP_*_ecb`, `RSA_NO_PADDING` at an RSA call without a padding routine; `MD5()`/`SHA1()`, `EVP_md5`; `rand()`/`random()`; `RSA_PKCS1_PADDING` at `RSA_public_encrypt`/`RSA_private_decrypt`                      |
 
 **Best-effort, not exhaustive**
 

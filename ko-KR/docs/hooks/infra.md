@@ -1,5 +1,7 @@
 # infra 훅: IaC 설정 오류 탐지하기
 
+> 이 페이지는 영어 버전보다 내용이 오래되었습니다. [원문 보기](https://lagune.ai/docs/hooks/infra).
+
 > 명령줄에서 Terraform, Dockerfile, GitHub Actions를 스캔해 설정 오류를 찾거나, 코드 조각 하나에 점수를 매길 수 있습니다.
 
 표준 URL: https://lagune.ai/ko-KR/docs/hooks/infra

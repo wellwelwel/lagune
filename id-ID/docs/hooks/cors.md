@@ -1,5 +1,7 @@
 # Hook cors: audit origin CORS
 
+> Halaman ini tertinggal dari versi bahasa Inggrisnya. [Baca versi aslinya](https://lagune.ai/docs/hooks/cors).
+
 > Pindai kode sumber untuk menemukan daftar izin origin CORS yang bisa ditembus, atau nilai apakah satu origin memberi akses yang terlalu longgar, langsung dari command line.
 
 Kanonis: https://lagune.ai/id-ID/docs/hooks/cors

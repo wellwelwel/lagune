@@ -1,5 +1,7 @@
 # Хук infra: обнаружение ошибок конфигурации IaC
 
+> Эта страница устарела по сравнению с английской версией. [Читать оригинал](https://lagune.ai/docs/hooks/infra).
+
 > Проверьте Terraform, Dockerfile и GitHub Actions на ошибки конфигурации или оцените отдельный фрагмент из командной строки.
 
 Канонический URL: https://lagune.ai/ru-RU/docs/hooks/infra

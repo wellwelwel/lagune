@@ -1,5 +1,7 @@
 # Hook cors: audite as origens de CORS
 
+> Esta página está desatualizada em relação à versão em inglês. [Ler a versão original](https://lagune.ai/docs/hooks/cors).
+
 > Varra o código-fonte em busca de uma allowlist de origens CORS contornável, ou avalie se um único valor de origem dá acesso permissivo demais, direto da linha de comando.
 
 Canônica: https://lagune.ai/pt-BR/docs/hooks/cors

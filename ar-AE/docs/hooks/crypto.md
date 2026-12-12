@@ -1,5 +1,7 @@
 # hook crypto: اكتشف التشفير الضعيف
 
+> هذه الصفحة أقدم من نسختها الإنجليزية. [اقرأ النسخة الأصلية](https://lagune.ai/docs/hooks/crypto).
+
 > افحص قاعدة الكود بحثًا عن عناصر التشفير الضعيفة، أو قيّم مقتطفًا واحدًا، من سطر الأوامر.
 
 Canonical: https://lagune.ai/ar-AE/docs/hooks/crypto

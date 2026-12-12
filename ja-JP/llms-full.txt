@@ -43,7 +43,7 @@ Lagune は、オープンソースで防御専用の Security-Driven Hardening�
 **備考**
 
 - **Lagune** は内部で **Node.js** を使って動作しますが、開発に使う言語は自由です。
-- 完全にオフラインで実行するには、`npm i -D lagune@0.22.0` で **Lagune** をプロジェクトにインストールします。
+- 完全にオフラインで実行するには、`npm i -D lagune@0.23.0` で **Lagune** をプロジェクトにインストールします。
 
 ## カテゴリ
 
@@ -395,7 +395,7 @@ codex plugin marketplace upgrade lagune
 **Codex** のサンドボックスはネットワークにアクセスできません。自分のターミナルからプロジェクトにエンジンをインストールします。最初に一度、その後は更新のたびに実行してください：
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## よくある質問
@@ -414,7 +414,7 @@ $lagune:lagune-charter のように、$ に続けてプラグイン名付きの�
 
 ### Codex のサンドボックス内で Lagune は動作しますか？
 
-はい。自分のターミナルから npm i -D lagune@0.22.0 を実行してプロジェクトにエンジンをインストールすれば動作します。最初に一度、その後は更新のたびに実行してください。
+はい。自分のターミナルから npm i -D lagune@0.23.0 を実行してプロジェクトにエンジンをインストールすれば動作します。最初に一度、その後は更新のたびに実行してください。
 
 ---
 
@@ -915,7 +915,7 @@ muse plugins install lagune@lagune
 **Muse Code** のサンドボックスはエンジンをダウンロードできません。自分のターミナルからプロジェクトにエンジンをインストールします。最初に一度、その後は更新のたびに実行してください：
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## よくある質問
@@ -934,7 +934,7 @@ muse plugins marketplace update lagune を実行してから、muse plugins remo
 
 ### Muse Code のサンドボックス内で Lagune は動作しますか？
 
-はい。自分のターミナルから npm i -D lagune@0.22.0 を実行してプロジェクトにエンジンをインストールすれば動作します。最初に一度、その後は更新のたびに実行してください。
+はい。自分のターミナルから npm i -D lagune@0.23.0 を実行してプロジェクトにエンジンをインストールすれば動作します。最初に一度、その後は更新のたびに実行してください。
 
 ---
 
@@ -995,7 +995,7 @@ opencode reload
 **Lagune** を更新するには、新しいリリースを上書きインストールします。すべてのプロジェクトにインストールした場合は `-g` を付けます：
 
 ```bash
-opencode plugin lagune@0.22.0 --force
+opencode plugin lagune@0.23.0 --force
 ```
 
 ## コマンド
@@ -1016,7 +1016,7 @@ OpenCode 2.x では、opencode plugin add lagune を実行します。OpenCode 1
 
 ### OpenCode で Lagune を更新するにはどうすればよいですか？
 
-OpenCode 2.x では、opencode plugin update lagune を実行してから opencode reload を実行します。OpenCode 1.x では、opencode plugin lagune@0.22.0 --force を実行します。
+OpenCode 2.x では、opencode plugin update lagune を実行してから opencode reload を実行します。OpenCode 1.x では、opencode plugin lagune@0.23.0 --force を実行します。
 
 ### OpenCode で Lagune のコマンドを実行するにはどうすればよいですか？
 
@@ -1232,7 +1232,7 @@ gh skill update --all
 ネットワークにアクセスできないサンドボックスでは、コマンドがエンジンをダウンロードできません。自分のターミナルからプロジェクトにエンジンをインストールします。最初に一度、その後は更新のたびに実行してください：
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## よくある質問
@@ -2448,6 +2448,8 @@ npx lagune write add --ignore test/fixtures --checker agent
 
 # cors フック：CORS オリジンを監査する
 
+> このページは英語版より古くなっています。[原文を読む](https://lagune.ai/docs/hooks/cors)。
+
 > コマンドラインから、ソースコードをスキャンして回避可能な CORS オリジン許可リストを探したり、1 つのオリジン値の許可範囲が広すぎないかを判定したりできます。
 
 正規 URL: https://lagune.ai/ja-JP/docs/hooks/cors
@@ -2574,6 +2576,8 @@ npx lagune write add --ignore test/fixtures --checker cors
 ---
 
 # crypto フック：脆弱な暗号を検出する
+
+> このページは英語版より古くなっています。[原文を読む](https://lagune.ai/docs/hooks/crypto)。
 
 > コマンドラインから、脆弱な暗号プリミティブをコードベース全体でスキャンしたり、1 つのコードスニペットを判定したりできます。
 
@@ -2777,6 +2781,8 @@ cvss フックは FIRST による CVSS v4.0 のリファレンス計算ツール
 ---
 
 # infra フック：IaC の設定ミスを検出する
+
+> このページは英語版より古くなっています。[原文を読む](https://lagune.ai/docs/hooks/infra)。
 
 > コマンドラインから、Terraform、Dockerfile、GitHub Actions の設定ミスをスキャンしたり、1 つのコードスニペットを判定したりできます。
 
@@ -3806,7 +3812,7 @@ npx lagune write add --categories owasp ai javascript
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.22.0
+    - wellwelwel/lagune@v0.23.0
   network:
     allowed:
       - defaults

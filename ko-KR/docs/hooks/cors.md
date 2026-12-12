@@ -1,5 +1,7 @@
 # cors 훅: CORS 오리진 점검하기
 
+> 이 페이지는 영어 버전보다 내용이 오래되었습니다. [원문 보기](https://lagune.ai/docs/hooks/cors).
+
 > 명령줄에서 소스 코드를 스캔해 우회할 수 있는 CORS 오리진 허용 목록을 찾거나, 오리진 값 하나가 지나치게 넓은 접근을 허용하는지 점수를 매길 수 있습니다.
 
 표준 URL: https://lagune.ai/ko-KR/docs/hooks/cors

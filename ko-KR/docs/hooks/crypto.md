@@ -1,5 +1,7 @@
 # crypto 훅: 취약한 암호화 탐지하기
 
+> 이 페이지는 영어 버전보다 내용이 오래되었습니다. [원문 보기](https://lagune.ai/docs/hooks/crypto).
+
 > 명령줄에서 코드베이스를 스캔해 취약한 암호 알고리즘을 찾거나, 코드 조각 하나에 점수를 매길 수 있습니다.
 
 표준 URL: https://lagune.ai/ko-KR/docs/hooks/crypto

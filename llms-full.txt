@@ -41,7 +41,7 @@ Love **Lagune**? [Give us a ⭐ on **GitHub**](https://github.com/wellwelwel/lag
 **Info**
 
 - **Lagune** runs on **Node.js** under the hood, but you use whatever language you want.
-- To run completely offline, install **Lagune** in your project with `npm i -D lagune@0.22.0`.
+- To run completely offline, install **Lagune** in your project with `npm i -D lagune@0.23.0`.
 
 ## Categories
 
@@ -407,7 +407,7 @@ Type `$` and the command under the plugin's name, followed by your input, such a
 **Codex**'s sandbox has no network access. Install the engine in your project from your own terminal, once and after each update:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Frequently Asked Questions
@@ -426,7 +426,7 @@ Type $ and the command under the plugin's name, followed by your input, such as 
 
 ### Does Lagune work inside Codex's sandbox?
 
-Yes, once you install the engine in your project with npm i -D lagune@0.22.0 from your own terminal, once and after each update.
+Yes, once you install the engine in your project with npm i -D lagune@0.23.0 from your own terminal, once and after each update.
 
 ---
 
@@ -909,7 +909,7 @@ Type the commands by name, such as `/lagune-charter`, or under the plugin's name
 **Muse Code**'s sandbox cannot download the engine. Install it in your project from your own terminal, once and after each update:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Frequently Asked Questions
@@ -928,7 +928,7 @@ Type them by name, such as /lagune-charter, or under the plugin's name, such as 
 
 ### Does Lagune work inside Muse Code's sandbox?
 
-Yes, once you install the engine in your project with npm i -D lagune@0.22.0 from your own terminal, once and after each update.
+Yes, once you install the engine in your project with npm i -D lagune@0.23.0 from your own terminal, once and after each update.
 
 ---
 
@@ -987,7 +987,7 @@ opencode reload
 To update **Lagune**, install the new release over the old one, adding `-g` if you installed it for all your projects:
 
 ```bash
-opencode plugin lagune@0.22.0 --force
+opencode plugin lagune@0.23.0 --force
 ```
 
 ## Commands
@@ -1008,7 +1008,7 @@ On OpenCode 2.x, run opencode plugin add lagune. On OpenCode 1.x, run opencode p
 
 ### How do I update Lagune on OpenCode?
 
-On OpenCode 2.x, run opencode plugin update lagune, then opencode reload. On OpenCode 1.x, run opencode plugin lagune@0.22.0 --force.
+On OpenCode 2.x, run opencode plugin update lagune, then opencode reload. On OpenCode 1.x, run opencode plugin lagune@0.23.0 --force.
 
 ### How do I run Lagune's commands on OpenCode?
 
@@ -1218,7 +1218,7 @@ Run `gh skill update --all` and read its complete output, redirecting it to a te
 In a sandbox without network access, the commands cannot download the engine. Install it in your project from your own terminal, once and after each update:
 
 ```bash
-npm i -D lagune@0.22.0
+npm i -D lagune@0.23.0
 ```
 
 ## Frequently Asked Questions
@@ -2332,7 +2332,7 @@ When the repository is not yours to trust, since its own .gitignore files could 
 > Sweep a codebase for agent/LLM calls with no step or time cap, or score a single call, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/agent
-Last updated: 2026-12-10
+Last updated: 2026-12-12
 
 The `agent` hook flags **agent runtimes that loop with no turn, budget, or time cap**, the runaway-autonomy hole that turns a crafted input into unbounded cost or prompt-injection escalation. It is **language-aware**, covering the two agent-framework ecosystems: **JavaScript** (the **Claude** agent SDK `query` runtime) and **Python** (the **Claude** agent SDK, **LangChain**, **LangGraph**, **CrewAI**, **OpenAI Agents**). It is the deterministic engine behind the [`llm` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -2355,16 +2355,16 @@ npx lagune read agent --lang javascript --pattern 'query({ prompt, options })'  
 npx lagune read agent --lang python --pattern 'AgentExecutor(agent=a, max_iterations=None)'     # => uncapped
 ```
 
-Every line under **Uncapped agent loops found** is a loop the code proves unbounded, in a file that imports an agent SDK: a **Claude** agent SDK call, in **JavaScript** or **Python**, whose own arguments set no turn, budget, or time cap, since that runtime has none by default, or an explicit removal of a framework's default cap, such as `max_iterations=None` or an infinite value (**Python**, capped by default). Either exits non-zero. A cap of `0`, `Infinity`, `null`, or `undefined` caps nothing. When a call takes its options from a variable or another call, the hook looks for the cap where the file declares them, and a call it cannot settle that way is listed under **Agent loops to review manually**, a lead that never fails the run. The **Vercel** AI SDK `generateText`/`streamText` default to a single step (`stopWhen: stepCountIs(1)`), so a bare call there cannot loop and is not flagged, and an ordinary `db.query(...)` is never mistaken for an agent call. A clean run prints `no uncapped agent loops found`.
+Every line under **Uncapped agent loops found** is a loop the code proves unbounded, in a file that imports an agent SDK: a **Claude** agent SDK call, in **JavaScript** or **Python**, whose options set no turn, budget, or time cap, since that runtime has none by default, or an explicit removal of a framework's default cap, such as `max_iterations=None` or an infinite value (**Python**, capped by default). Either exits non-zero. A cap of `0`, `Infinity`, `null`, or `undefined` caps nothing, and neither does one inside a hook, a subagent, or a callback. In **Python**, a `with` block under `asyncio.timeout`, `asyncio.timeout_at`, `anyio.fail_after`, or `anyio.move_on_after` caps the calls inside it in time. When a call takes its options from a variable, the hook reads every value the file gives it: a cap in each settles the call, and literal options with none, never changed afterwards, prove it uncapped. A call it cannot settle that way, or cannot read to its closing bracket, is listed under **Agent loops to review manually**, a lead that never fails the run. The **Vercel** AI SDK `generateText`/`streamText` default to a single step (`stopWhen: stepCountIs(1)`), so a bare call there cannot loop and is not flagged, and a database or **GraphQL** client's `query(...)` is never mistaken for an agent call. A clean run prints `no uncapped agent loops found`.
 
 ## How to read the verdict
 
-| Verdict        | Meaning                                                                                                                                             |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `uncapped`     | A **Claude** agent SDK call whose own arguments set no cap, or an explicit cap removal (`None` or infinity, **Python**).                            |
-| `safe`         | A call that sets a cap, in its arguments or in what the snippet declares for them, a single-step generation, or a capped-by-default framework call. |
-| `undetermined` | A call whose options come from outside the snippet, with no cap in what the snippet declares.                                                       |
-| `invalid`      | The snippet contains no recognizable agent call to judge.                                                                                           |
+| Verdict        | Meaning                                                                                                                                                                                              |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `uncapped`     | A **Claude** agent SDK call whose options, in its arguments or declared in the snippet and never changed, set no cap, or an explicit cap removal (`None` or infinity, **Python**).                   |
+| `safe`         | A call that sets a cap, in its arguments, in what the snippet declares for them, or by a block that bounds it in time (**Python**), a single-step generation, or a capped-by-default framework call. |
+| `undetermined` | A call whose options the snippet does not settle (passed in, declared more than once, or changed after their declaration), or one it cannot read to its closing bracket.                             |
+| `invalid`      | The snippet contains no recognizable agent call to judge.                                                                                                                                            |
 
 ### CLI options
 
@@ -2407,7 +2407,7 @@ The hook decides only the cap: capability scoping, trust mixing, and authorizati
 
 ### Why cap an agent loop?
 
-An uncapped agent can be driven into unbounded recursion, cost, or prompt-injection escalation. Setting maxTurns/maxBudgetUsd/stopWhen/signal bounds it, and the agent hook flags a query runtime call that sets none.
+An uncapped agent can be driven into unbounded recursion, cost, or prompt-injection escalation. Setting maxTurns, maxBudgetUsd, or an abortController (max_turns or max_budget_usd in Python) bounds it, and the agent hook flags a query runtime call that sets none.
 
 ---
 
@@ -2416,7 +2416,7 @@ An uncapped agent can be driven into unbounded recursion, cost, or prompt-inject
 > Scan source for a bypassable CORS origin allowlist, or score a single origin value for over-permissive access, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/cors
-Last updated: 2026-11-04
+Last updated: 2026-12-12
 
 The `cors` hook is the deterministic engine behind the [`http-request` specialization](https://lagune.ai/docs/catalog), and you can run it yourself. It works in two modes from one command: a **scan** that sweeps source for a **bypassable origin allowlist** (a host-validation regex an attacker host slips past), and a **score** that rates a single **CORS origin** value as `wildcard`, `null`, or `safe`.
 
@@ -2442,16 +2442,22 @@ npx lagune read cors --dir src/server
 npx lagune read cors --file internal/auth/origin.go
 ```
 
-It lists each bypassable allowlist under one header, grouped by file. A host validator whose `.+`/`.*` sits in the authority segment before the trusted-host suffix (`^https?://.+\.trusted\.com`) lets an attacker host like `your-site.com.attacker.com` slip past.
+It lists each bypassable allowlist under one header, grouped by file, and names every way an attacker host slips past it:
+
+| Reason                            | Pattern                       | Value that passes                 |
+| --------------------------------- | ----------------------------- | --------------------------------- |
+| `greedy wildcard before the host` | `^https?://.+\.trusted\.com$` | `https://evil.io/x.trusted.com`   |
+| `host open at the end`            | `^https://app\.example\.com`  | `https://app.example.com.evil.io` |
+| `unescaped dot in the host`       | `^https://app.example.com$`   | `https://appxexample.com`         |
 
 ```text
-Origin-allowlist patterns with a greedy wildcard (bypassable, review):
+Origin-allowlist patterns to review manually:
 
 internal/auth/origin.go
-  ^https?://.+\.trusted\.com
+  ^https?://.+\.trusted\.com (greedy wildcard before the host, host open at the end)
 ```
 
-This is a review lead, not a closed finding: whether the regex gates a real trust decision is undecidable from the text, so a scan never changes the exit code. Read each and confirm the allowlist compares by full equality. When nothing is found, it prints a single line.
+The host counts as closed when a `$`, a port, a path, or a group that requires one of them follows it. A call that matches the whole value, such as **Java**'s `matches` or **Python**'s `fullmatch`, closes it on its own. This is a review lead, not a closed finding: whether the regex gates a real trust decision is undecidable from the text, so a scan never changes the exit code. Read each and confirm the allowlist compares by full equality. When nothing is found, it prints a single line.
 
 ```bash
 npx lagune read cors --dir src/clean
@@ -2522,7 +2528,7 @@ npx lagune write add --ignore test/fixtures --checker cors
 
 **What it does not cover**
 
-The scan reads the **bypassable-regex** shape, and `--origin` scores origin **values**. Two source-level patterns stay out of reach: reflection of the request's `Origin` (the server echoes the incoming `Origin` back, or pairs it with credentials), and a permissive `endsWith`/substring allowlist. Recognize them in the code and treat them as the [`http-request` specialization](https://lagune.ai/docs/catalog) describes.
+The scan reads **bypassable regex** allowlists, and `--origin` scores origin **values**. Two source-level patterns stay out of reach: reflection of the request's `Origin` (the server echoes the incoming `Origin` back, or pairs it with credentials), and a permissive `endsWith`/substring allowlist. Recognize them in the code and treat them as the [`http-request` specialization](https://lagune.ai/docs/catalog) describes.
 
 ## Frequently Asked Questions
 
@@ -2532,7 +2538,7 @@ Sandboxed iframes and some redirects send Origin: null, so an allowlist that tru
 
 ### How do I catch a bypassable CORS origin allowlist?
 
-Run npx lagune read cors over the codebase. It flags a host-validation regex whose greedy wildcard sits before the trusted suffix, so an attacker host like your-site.com.attacker.com slips past.
+Run npx lagune read cors over the codebase. It flags a host-validation regex an attacker host slips past: a greedy wildcard before the trusted suffix, a host left open at the end so your-site.com.attacker.com passes, or an unescaped dot in the host.
 
 ---
 
@@ -2541,7 +2547,7 @@ Run npx lagune read cors over the codebase. It flags a host-validation regex who
 > Sweep a codebase for weak cryptographic primitives, or score a single snippet, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/crypto
-Last updated: 2026-11-04
+Last updated: 2026-12-12
 
 The `crypto` hook flags **weak cryptographic primitives** at the call site: a deprecated cipher, an insecure mode, or a broken digest. It is **language-aware**, reading each file by its own rules so a Python construct is never flagged on a Rust file, and it is the deterministic engine behind the [`crypto` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -2563,16 +2569,16 @@ npx lagune read crypto --lang python --pattern 'hashlib.md5(data)'              
 npx lagune read crypto --lang go --pattern 'sha256.Sum256(data)'                    # => safe
 ```
 
-The scan prints up to two sections. **Weak cryptography found** is the finding set (DES/3DES/RC4/Blowfish/RC2, ECB mode): each is a broken cipher primitive, so the hook exits non-zero. **Cryptography to review manually** is a lead set it cannot judge alone: an MD5/SHA-1 digest (broken for security use, but legitimate as a plain checksum, so intent decides), a non-cryptographic RNG in a security context, or a timing-unsafe comparison. A clean run prints `no weak cryptography found`.
+The scan prints up to two sections. **Weak cryptography found** is the finding set (DES/3DES/RC4/Blowfish/RC2, ECB mode, textbook RSA with no padding): each is a broken cipher primitive, so the hook exits non-zero. **Cryptography to review manually** is a lead set it cannot judge alone: an MD5/SHA-1 digest (broken for security use, but legitimate as a plain checksum, so intent decides), a non-cryptographic RNG in a security context, a variable-time comparison of a MAC, digest, or signature, named alone or inside a compound name such as `expectedSignature`, other than one against a literal alone such as `null` or a quoted string, or RSA encryption with PKCS#1 v1.5 padding, which falls to a padding oracle only where a decryption error shows. A clean run prints `no weak cryptography found`.
 
 ## How to read the verdict
 
-| Verdict   | Meaning                                                                                               |
-| --------- | ----------------------------------------------------------------------------------------------------- |
-| `weak`    | The snippet uses a broken cipher primitive (DES/3DES, RC4, Blowfish, RC2, or ECB mode).               |
-| `review`  | An intent-dependent primitive: an MD5/SHA-1 digest, or a non-cryptographic RNG in a security context. |
-| `safe`    | The snippet uses crypto, and no weak primitive was found.                                             |
-| `invalid` | The snippet contains no recognizable cryptographic construct to judge.                                |
+| Verdict   | Meaning                                                                                                                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `weak`    | The snippet uses a broken cipher primitive (DES/3DES, RC4, Blowfish, RC2, ECB mode, or RSA with no padding).                                                                                              |
+| `review`  | An intent-dependent construct: an MD5/SHA-1 digest, a non-cryptographic RNG in a security context, a variable-time comparison of a MAC, digest, or signature, or RSA encryption with PKCS#1 v1.5 padding. |
+| `safe`    | The snippet uses crypto, and no weak primitive was found.                                                                                                                                                 |
+| `invalid` | The snippet contains no recognizable cryptographic construct to judge.                                                                                                                                    |
 
 ### CLI options
 
@@ -2607,17 +2613,17 @@ npx lagune write add --ignore test/fixtures --checker crypto
 
 The scan reads these languages, keyed by file extension, each checked against its own cryptographic APIs.
 
-| Language                    | Weak ciphers (finding) & digests/RNG (review)                                                               |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| **JavaScript / TypeScript** | `createCipher`, `CryptoJS.DES/RC4`, quoted `*-ecb`; MD5/SHA-1 `createHash`/`subtle.digest`; `Math.random()` |
-| **Python**                  | pycryptodome `DES/ARC4/Blowfish.new`, `algorithms.TripleDES`, `MODE_ECB`; `hashlib.md5/sha1`; `random.*`    |
-| **Go**                      | `des.NewCipher`, `rc4.NewCipher`, `blowfish.NewCipher`, `NewECBEncrypter`; `md5/sha1.Sum`; `math/rand`      |
-| **Java / Kotlin**           | `Cipher.getInstance("DES"/…/ECB")`; `MessageDigest.getInstance("MD5")`, `HmacMD5`; `java.util.Random`       |
-| **PHP**                     | `openssl_encrypt("des-…"/"…-ecb")`, `mcrypt_*`; `md5()`/`sha1()`, `hash("md5", …)`; `rand()`/`mt_rand()`    |
-| **Ruby**                    | `OpenSSL::Cipher.new("des-…")`, `:ECB`; `Digest::MD5/SHA1`; `rand()`/`Random`                               |
-| **Rust**                    | `Rc4::`, `Blowfish::`, `des::`, `ecb::`; `Md5::`, `Sha1::`, `Hmac<Md5>`; `SmallRng`/`XorShiftRng`           |
-| **C#**                      | `DES/TripleDES/RC2.Create`, `CipherMode.ECB`; `MD5/SHA1.Create`, `HMACMD5`; `new Random()`                  |
-| **C / C++**                 | OpenSSL `DES_*`/`RC4`/`EVP_des_*`, `EVP_*_ecb`; `MD5()`/`SHA1()`, `EVP_md5`; `rand()`/`random()`            |
+| Language                    | Weak ciphers (finding) & leads (review)                                                                                                                                                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **JavaScript / TypeScript** | `createCipher`, `CryptoJS.DES/RC4`, quoted `*-ecb`, `RSA_NO_PADDING` at an RSA call; MD5/SHA-1 `createHash`/`subtle.digest`; `Math.random()`; `RSA_PKCS1_PADDING` at `publicEncrypt`/`privateDecrypt`                                               |
+| **Python**                  | pycryptodome `DES/ARC4/Blowfish.new`, `algorithms.TripleDES`, `MODE_ECB`; `hashlib.md5/sha1`; `random.*`; `padding.PKCS1v15()` in `encrypt`/`decrypt`, `Crypto.Cipher.PKCS1_v1_5`                                                                   |
+| **Go**                      | `des.NewCipher`, `rc4.NewCipher`, `blowfish.NewCipher`, `NewECBEncrypter`; `md5/sha1.Sum`; `math/rand`; `rsa.EncryptPKCS1v15`/`DecryptPKCS1v15`                                                                                                     |
+| **Java / Kotlin**           | `Cipher.getInstance("DES"/…/ECB")` or with no mode (`"AES"`, which the default provider runs as ECB), `"RSA/…/NoPadding"`; `MessageDigest.getInstance("MD5")`, `HmacMD5`; `java.util.Random`; `Cipher.getInstance("RSA")` or `"RSA/…/PKCS1Padding"` |
+| **PHP**                     | `openssl_encrypt("des-…"/"…-ecb")`, `mcrypt_*`, `OPENSSL_NO_PADDING` at an RSA call; `md5()`/`sha1()`, `hash("md5", …)`; `rand()`/`mt_rand()`; `openssl_public_encrypt`/`openssl_private_decrypt` without OAEP                                      |
+| **Ruby**                    | `OpenSSL::Cipher.new("des-…")`, `:ECB`, `RSA::NO_PADDING` at an RSA call; `Digest::MD5/SHA1`; `rand()`/`Random`; `public_encrypt`/`private_decrypt` without OAEP                                                                                    |
+| **Rust**                    | `Rc4::`, `Blowfish::`, `des::`, `ecb::`; `Md5::`, `Sha1::`, `Hmac<Md5>`; `SmallRng`/`XorShiftRng`; `Pkcs1v15Encrypt`                                                                                                                                |
+| **C#**                      | `DES/TripleDES/RC2.Create`, `CipherMode.ECB`; `MD5/SHA1.Create`, `HMACMD5`; `new Random()`; `RSAEncryptionPadding.Pkcs1` or `Encrypt(…, false)`                                                                                                     |
+| **C / C++**                 | OpenSSL `DES_*`/`RC4`/`EVP_des_*`, `EVP_*_ecb`, `RSA_NO_PADDING` at an RSA call without a padding routine; `MD5()`/`SHA1()`, `EVP_md5`; `rand()`/`random()`; `RSA_PKCS1_PADDING` at `RSA_public_encrypt`/`RSA_private_decrypt`                      |
 
 **Best-effort, not exhaustive**
 
@@ -2898,9 +2904,9 @@ A git source, an install script, or a floating range is how many projects legiti
 > Sweep Terraform, Dockerfiles, and GitHub Actions for misconfiguration, or score a single snippet, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/infra
-Last updated: 2026-11-04
+Last updated: 2026-12-12
 
-The `infra` hook flags **infrastructure-as-code misconfiguration** that is decidable from the file: a network open to the world, a wildcard permission, a secret in a manifest, a root container, an untrusted value in a CI shell. It reads only IaC files (`.tf`/`.tf.json`/`.hcl`, `Dockerfile*`, `.github/workflows/**`). It is the deterministic engine behind the [`infra` specialization](https://lagune.ai/docs/catalog), in **scan** or **check** mode.
+The `infra` hook flags **infrastructure-as-code misconfiguration** that is decidable from the file: a network open to the world, a wildcard permission, a secret in a manifest, a root container, an untrusted value in a CI shell. It reads only IaC files (`.tf`/`.tf.json`/`.hcl`, `Dockerfile*` and `*.dockerfile`, and the YAML under `.github/workflows/` and `.github/actions/`). It is the deterministic engine behind the [`infra` specialization](https://lagune.ai/docs/catalog), in **scan** or **check** mode.
 
 ## Run it
 
@@ -2921,11 +2927,11 @@ npx lagune read infra --kind terraform  --pattern 'actions = ["*"]' # => iam-wil
 npx lagune read infra --kind dockerfile --pattern 'FROM node:20'    # => mutable-tag
 ```
 
-The scan prints up to two sections. **Infrastructure risks found** exits non-zero and holds the decidable defects (a `0.0.0.0/0` ingress on a sensitive port, a wildcard IAM statement, a manifest secret, `encrypted = false`, an unpinned git module, an image that explicitly runs as root, a `curl | sh`, a CI script injection, `permissions: write-all`). **Infrastructure hardening advisories** does not change the exit code (a mutable base tag, a tag-pinned action). A clean run prints `no infrastructure risks found`.
+The scan prints up to three sections. **Infrastructure risks found** exits non-zero and holds the decidable defects (a `0.0.0.0/0` ingress on a sensitive port, inline or in a standalone `aws_security_group_rule` or `aws_vpc_security_group_ingress_rule`, an IAM statement that allows a wildcard action or a wildcard principal no condition scopes, or uses `NotAction` or `NotPrincipal`, in HCL, JSON, or a `jsonencode` object, a `Principal` object included, each judged by its own statement's effect, a provider credential in a resource attribute, the default of a secret-named variable, or a secret-named Dockerfile `ARG` or `ENV`, encryption switched off (`encrypted`, `storage_encrypted`, an `*_encryption_enabled` attribute, `encrypt_at_rest`, or `node_to_node_encryption` set to `false`, or `encryption_disabled` set to `true`), a database with `publicly_accessible = true`, a bucket ACL anyone can write, an unpinned git module, an image that explicitly runs as root, a download piped or substituted straight into a shell or an interpreter (`curl | sh`, `| /bin/sh`, `| sudo -E bash`, `| python3 -`, `| php`, `bash -c "$(curl …)"`, `bash <(curl …)`), which no checksum can cover, a CI script injection, which is an untrusted event field, a `workflow_run` branch included, or a `github.head_ref` a pull request or a calling workflow sets, in a `run:` or `script:` body, `permissions: write-all`). **Infrastructure to review manually** does not change the exit code and holds what the file cannot settle: any other literal bound to a secret-named name, a wildcard or `NotResource` resource outside a key policy, a wildcard principal a condition may scope, and a bucket ACL or policy anyone can read, which a static site may mean. **Infrastructure hardening advisories** does not change the exit code either: a mutable base tag and a tag-pinned action. A clean run prints `no infrastructure risks found`.
 
 ## How to read the verdict
 
-The check mode prints the highest-severity tag it matched (for example `public-ingress`, `iam-wildcard`, `root-user`, `curl-pipe`, `script-injection`, `write-all`), an advisory tag (`mutable-tag`, `unpinned-action`), or `safe`. Only a finding-severity tag exits non-zero.
+The check mode prints the highest-severity tag it matched: a finding tag (for example `public-ingress`, `iam-wildcard`, `secret-in-data`, `public-database`, `public-write-acl`, `root-user`, `curl-pipe`, `script-injection`, `write-all`), a lead tag (`iam-broad-scope`, `possible-secret`, `public-read-acl`, `public-read-policy`), an advisory tag (`mutable-tag`, `unpinned-action`), or `safe`. Only a finding tag exits non-zero.
 
 ### CLI options
 
@@ -2973,7 +2979,7 @@ Terraform/HCL (.tf, .tf.json, .hcl), Dockerfiles, and GitHub Actions workflow an
 > Sweep a codebase for dynamic-code-execution sinks across languages, or score a single snippet, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/interpreter
-Last updated: 2026-12-10
+Last updated: 2026-12-12
 
 The `interpreter` hook flags **dynamic-code-execution sinks**: constructs that turn data into running code or hand it to a shell, from `eval` to native deserialization. It is language-aware, reading each file by its own rules, and it is the deterministic engine behind the [`interpreter` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -3040,19 +3046,19 @@ npx lagune write add --ignore test/fixtures --checker interpreter
 
 The scan reads these languages, keyed by file extension, each checked against its own set of dynamic-execution sinks.
 
-| #   | Language                    | Extensions                                                                                                   | Sinks it flags                                                                                                                                                                                                                |
-| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | **JavaScript / TypeScript** | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.astro`, `.vue`, `.svelte`, `.marko`, `.riot` | `eval()`, Function constructor, string-body `setTimeout`/`setInterval`, `vm` module, `exec`/`execSync` with a string command, any file importing `child_process` (its calls to read), dynamic `require()`, dynamic `import()` |
-| 2   | **Python**                  | `.py`, `.pyi`                                                                                                | `eval`/`exec`, `__import__()`, `os.system`/`os.popen`, `subprocess` `shell=True`, `pickle.load`/`loads`, `yaml.load` without a safe loader, `yaml.unsafe_load`                                                                |
-| 3   | **Ruby**                    | `.rb`                                                                                                        | eval family (`instance_eval`/`class_eval`/`module_eval`/`eval`), `system`/`exec`, backticks or `%x`, `Kernel#open` / `IO.popen`/`read`/`binread` / `Open3`, `Process.spawn`, `Marshal.load`                                   |
-| 4   | **Go**                      | `.go`                                                                                                        | `exec.Command`/`exec.CommandContext`, `plugin.Open`                                                                                                                                                                           |
-| 5   | **PHP**                     | `.php`                                                                                                       | `eval()`, `assert()` on string, `create_function()`, shell exec (`system`/`exec`/`shell_exec`/`passthru`/`popen`/`proc_open`), `call_user_func`/`call_user_func_array`, `include`/`require` with runtime path                 |
-| 6   | **Rust**                    | `.rs`                                                                                                        | `Command::new`, `process::Command`                                                                                                                                                                                            |
-| 7   | **Java**                    | `.java`                                                                                                      | `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                                              |
-| 8   | **Kotlin**                  | `.kt`, `.kts`                                                                                                | The JVM sinks: `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                               |
-| 9   | **C#**                      | `.cs`                                                                                                        | `Process.Start` / `new Process`, `BinaryFormatter`, `Assembly.Load`                                                                                                                                                           |
-| 10  | **C**                       | `.c`, `.h`                                                                                                   | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                                    |
-| 11  | **C++**                     | `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.hxx`                                                                 | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                                    |
+| #   | Language                    | Extensions                                                                                                   | Sinks it flags                                                                                                                                                                                                                               |
+| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **JavaScript / TypeScript** | `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.mts`, `.cts`, `.astro`, `.vue`, `.svelte`, `.marko`, `.riot` | `eval()`, Function constructor, string-body `setTimeout`/`setInterval`, `vm` module, `exec`/`execSync` with a string command, `shell: true`, any file importing `child_process` (its calls to read), dynamic `require()`, dynamic `import()` |
+| 2   | **Python**                  | `.py`, `.pyi`                                                                                                | `eval`/`exec`, `__import__()`, `os.system`/`os.popen`, `subprocess` `shell=True`, `pickle.load`/`loads`, `yaml.load`/`load_all` without a safe loader, `yaml.unsafe_load`/`full_load` and their `_all` forms                                 |
+| 3   | **Ruby**                    | `.rb`                                                                                                        | eval family (`instance_eval`/`class_eval`/`module_eval`/`eval`), `system`/`exec`, backticks or `%x`, `Kernel#open` / `IO.popen`/`read`/`binread` / `Open3`, `Process.spawn`, `Marshal.load`                                                  |
+| 4   | **Go**                      | `.go`                                                                                                        | `exec.Command`/`exec.CommandContext`, `plugin.Open`                                                                                                                                                                                          |
+| 5   | **PHP**                     | `.php`                                                                                                       | `eval()`, `assert()` on string, `create_function()`, shell exec (`system`/`exec`/`shell_exec`/`passthru`/`popen`/`proc_open`), `call_user_func`/`call_user_func_array`, `include`/`require` with runtime path                                |
+| 6   | **Rust**                    | `.rs`                                                                                                        | `Command::new`, `process::Command`                                                                                                                                                                                                           |
+| 7   | **Java**                    | `.java`                                                                                                      | `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                                                             |
+| 8   | **Kotlin**                  | `.kt`, `.kts`                                                                                                | The JVM sinks: `Runtime.exec`, `ProcessBuilder`, `ScriptEngine`, `ObjectInputStream.readObject`                                                                                                                                              |
+| 9   | **C#**                      | `.cs`                                                                                                        | `Process.Start` / `new Process`, `BinaryFormatter`, `Assembly.Load`                                                                                                                                                                          |
+| 10  | **C**                       | `.c`, `.h`                                                                                                   | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                                                   |
+| 11  | **C++**                     | `.cc`, `.cpp`, `.cxx`, `.hpp`, `.hh`, `.hxx`                                                                 | `system()`, `popen()`, the `exec*` family (`execl`, `execve`, `execvp`, …)                                                                                                                                                                   |
 
 **Best-effort, not exhaustive**
 
@@ -3079,7 +3085,7 @@ It reads the languages in the Supported languages table, keyed by file extension
 > Sweep a codebase for JWT verification with an unsafe or missing algorithm pin, or score a single call, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/jwt
-Last updated: 2026-12-10
+Last updated: 2026-12-12
 
 The `jwt` hook flags **JWT verification without an algorithm pin**, the algorithm-confusion hole where a verifier trusts the token's own `alg` header, and **verification turned off entirely**. It is **language-aware**, reading each file by its own JWT library, and it is the deterministic engine behind the [`federation` specialization](https://lagune.ai/docs/catalog), which you can run yourself in **scan** or **check** mode.
 
@@ -3101,16 +3107,16 @@ npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, options={"verify_s
 npx lagune read jwt --lang python --pattern 'jwt.decode(t, k, algorithms=["HS256"])'                # => safe
 ```
 
-Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call that shows no allowlist, in the call or where the file declares the options it passes, is listed under **JWT verification to review manually** and never fails the run: whether one is needed depends on what the resolved release does with the key the call passes: jsonwebtoken and jose tie the algorithm to the key, PyJWT 2 and later require a list, and jsonwebtoken before 9 accepts `none` when the key is empty, so confirm the release the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
+Each file under **Unsafe JWT verification found** holds a verify call that accepts an unsafe allowlist (`none`, an asymmetric algorithm mixed with HMAC, or the token's own `alg`, such as `[header.alg]`, written in the call or in a name the file declares) or disables signature checking outright, with one line for each kind it holds. That is proof, so the hook exits non-zero. A verify call with no allowlist the file can read, in the call or in a name it declares, or one that reads `alg` from a key or a config, is listed under **JWT verification to review manually** and never fails the run: whether it is a risk depends on where that `alg` comes from and on what the resolved release does with the key the call passes. **jsonwebtoken** 9 ties the algorithm to the key, **PyJWT** 2 and later require a list, and **ruby-jwt** accepts only `HS256` without one, while **jsonwebtoken** before 9 accepts `none` when the key is empty and **python-jose** before 3.4.0 can verify an `HS256` token with an OpenSSH ECDSA public key, so confirm the release the lockfile resolves. A clean run prints `no unsafe or unpinned JWT verification found`.
 
 ## How to read the verdict
 
-| Verdict    | Meaning                                                                                                                                         |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `unsafe`   | A verify call with an unsafe allowlist, including one read from the token's own header, or with verification disabled.                          |
-| `unpinned` | A verify call with no allowlist in the call or where the snippet declares its options, where the library may need one. A lead, never a failure. |
-| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                                                       |
-| `invalid`  | The snippet contains no recognizable verify call to judge.                                                                                      |
+| Verdict    | Meaning                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `unsafe`   | A verify call with an unsafe allowlist, including one read from the token's own header, or with verification disabled.                                         |
+| `unpinned` | A verify call with no allowlist the snippet can read, or one that reads `alg` from a key or a config, where the library may need one. A lead, never a failure. |
+| `safe`     | A verify call that pins a sound algorithm allowlist, or whose library pins it implicitly.                                                                      |
+| `invalid`  | The snippet contains no recognizable verify call to judge.                                                                                                     |
 
 ### CLI options
 
@@ -3147,9 +3153,9 @@ The scan reads these libraries, keyed by file extension. Because some pin the al
 
 | Language                    | Library                 | Leads a no-allowlist call as unpinned?                          | Always flags                                    |
 | --------------------------- | ----------------------- | --------------------------------------------------------------- | ----------------------------------------------- |
-| **JavaScript / TypeScript** | jsonwebtoken, jose      | Yes                                                             | `none`, asymmetric+HMAC mix                     |
+| **JavaScript / TypeScript** | jsonwebtoken, jose      | Yes for **jsonwebtoken**, no for **jose** (key-derived)         | `none`, asymmetric+HMAC mix                     |
 | **Python**                  | PyJWT, python-jose      | Yes (PyJWT requires it, python-jose defaults `algorithms=None`) | `none`, `verify_signature: False`               |
-| **Go**                      | golang-jwt              | Yes (no `WithValidMethods`)                                     | `none`, `ParseUnverified`                       |
+| **Go**                      | golang-jwt              | Yes (no `WithValidMethods` or `token.Method` check)             | `none`, `ParseUnverified`                       |
 | **Ruby**                    | ruby-jwt                | Yes                                                             | `none`, `verify = false`                        |
 | **Java / Kotlin**           | jjwt, nimbus            | No (key-derived)                                                | `none`, an unsigned/`unsecured` parser          |
 | **PHP**                     | firebase/php-jwt        | No (`Key` carries the alg)                                      | `none`                                          |
@@ -3255,7 +3261,7 @@ A URL that different parsers read differently, which is a classic SSRF bypass. T
 > Sweep a codebase for ReDoS-prone regex, or score a single pattern, from the command line.
 
 Canonical: https://lagune.ai/docs/hooks/regex
-Last updated: 2026-11-16
+Last updated: 2026-12-12
 
 The `regex` hook is the deterministic regex-safety engine the [`regex` specialization](https://lagune.ai/docs/catalog) runs, and you can run it yourself. It works in two modes from one command: a **scan** that sweeps a codebase for **ReDoS**-prone and runtime-built patterns, and a **check** that scores a single pattern you hand it.
 
@@ -3405,13 +3411,15 @@ The scan reads these languages, keyed by file extension, each by its own rules s
 | 24  | **D**                       | `.d`                                                                                                         |
 | 25  | **Perl**                    | `.pl`, `.pm`                                                                                                 |
 
+The scan judges each pattern with the flags its code gives it: a literal's own flags or modifiers (**Ruby**'s `m` read as a dot that matches a line break), and the flag constants a call passes, such as `re.IGNORECASE`, `Pattern.CASE_INSENSITIVE`, `RegexOption.IGNORE_CASE`, or `RegexOptions.IgnoreCase`. **Go**'s `regexp`, **Rust**'s `regex`, an **RE2** binding (`re2j` in **Java**, `re2` in **Python**, `RE2` in **JavaScript** and **Ruby**), and a **.NET** regex built with `RegexOptions.NonBacktracking` match in linear time, and so does **Ruby** 3.2 or later, as `.ruby-version` or the Gemfile pins it, wherever `Regexp.linear_time?` holds. The scan never fails a pattern they run. A **Go** package or a **Rust** crate that brings a backtracking library (`regexp2`, a PCRE or Oniguruma binding, `fancy_regex`, `regress`) is judged like any other, and a file of it that does not import that library itself lists its patterns as unconfirmed.
+
 **Best-effort, not exhaustive**
 
 It reads source as text, so it cannot judge a pattern assembled at runtime, and a pattern spread across lines, hidden behind an alias, held in a list, passed through a function's parameter, or written in a form it does not recognize can slip past. Treat the sections as a strong starting point, not a complete inventory, and keep reading the code for what they cannot reach.
 
 ## Check a single pattern
 
-Pass `--pattern` with the pattern's source to score it. The hook prints one word: `safe`, `unsafe`, `undetermined` when the analysis reaches its work cap before settling the pattern, or `invalid regex`. Repeat `--pattern` to score several at once, one verdict per pattern, in order.
+Pass `--pattern` with the pattern's source to score it. The hook prints one word: `safe`, `unsafe`, `undetermined` when the analysis reaches its work cap before settling the pattern, or `invalid regex`. Repeat `--pattern` to score several at once, one verdict per pattern, in order. A pattern written in **Python** or PCRE spelling, with a named group `(?P<name>…)`, flags set inline at its start such as `(?i)`, or `\A` and `\z` around it, is read as **JavaScript** spells it, while verbose mode `(?x)`, an atomic group, and a possessive quantifier read `invalid regex`.
 
 **One pattern**
 
@@ -4018,7 +4026,7 @@ Schedule **Lagune** to audit your project on its own, either reporting what it f
       COPILOT_PROVIDER_BASE_URL: <url>
       COPILOT_PROVIDER_API_KEY: ${{ secrets.PROVIDER_API_KEY }}
   skills:
-    - wellwelwel/lagune@v0.22.0
+    - wellwelwel/lagune@v0.23.0
   network:
     allowed:
       - defaults

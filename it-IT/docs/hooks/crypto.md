@@ -1,5 +1,7 @@
 # Hook crypto: rileva la crittografia debole
 
+> Questa pagina non è aggiornata rispetto alla versione inglese. [Leggi la versione originale](https://lagune.ai/docs/hooks/crypto).
+
 > Analizza una codebase alla ricerca di primitive crittografiche deboli, oppure valuta un singolo frammento, dalla riga di comando.
 
 Canonico: https://lagune.ai/it-IT/docs/hooks/crypto

@@ -1,5 +1,7 @@
 # crypto フック：脆弱な暗号を検出する
 
+> このページは英語版より古くなっています。[原文を読む](https://lagune.ai/docs/hooks/crypto)。
+
 > コマンドラインから、脆弱な暗号プリミティブをコードベース全体でスキャンしたり、1 つのコードスニペットを判定したりできます。
 
 正規 URL: https://lagune.ai/ja-JP/docs/hooks/crypto

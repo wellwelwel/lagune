@@ -1,5 +1,7 @@
 # Hook crypto: detecte criptografia fraca
 
+> Esta página está desatualizada em relação à versão em inglês. [Ler a versão original](https://lagune.ai/docs/hooks/crypto).
+
 > Varra um código em busca de primitivas criptográficas fracas, ou avalie um único trecho, direto da linha de comando.
 
 Canônica: https://lagune.ai/pt-BR/docs/hooks/crypto
