@@ -20,6 +20,7 @@ const OPTIONS = {
 const HEADINGS: ReportHeadings = {
   sentinel: 'no infrastructure risks found\n',
   findings: 'Infrastructure risks found:',
+  review: 'Infrastructure to review manually:',
   advisory: 'Infrastructure hardening advisories:',
 };
 

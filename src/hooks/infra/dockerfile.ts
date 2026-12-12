@@ -1,4 +1,5 @@
-import { SECRET_NAME } from './secret-name.js';
+import type { InfraVerdict } from '../../types/hooks/infra.js';
+import { literalSecretVerdictOf } from './secret-name.js';
 
 const finalStage = (content: string): string => {
   const lines = content.split('\n');
@@ -26,19 +27,8 @@ const ASSIGNMENT = /(?:^|[ \t])([\w.-]{1,128})=("[^"]*"|'[^']*'|[^\s"']\S*)/g;
 
 const LEGACY_ENV = /^([\w.-]{1,128})[ \t]+(\S.*)$/;
 
-const NOT_A_SECRET_VALUE =
-  /_(?:url|uri|path|file|dir|endpoint|host|name|length|ttl|expiry|header)$/i;
-
-const holdsLiteralSecret = (name: string, raw: string): boolean => {
-  const value = raw.replace(/^["']|["']$/g, '');
-
-  return (
-    SECRET_NAME.test(name) &&
-    !NOT_A_SECRET_VALUE.test(name) &&
-    value.length >= 6 &&
-    !/^[$/]/.test(value)
-  );
-};
+const joinContinuations = (content: string): string =>
+  content.replace(/\\\s{0,16}\n/g, ' ');
 
 const declaredPairs = (keyword: string, rest: string): [string, string][] => {
   const assignments = [...rest.matchAll(ASSIGNMENT)].map(
@@ -54,23 +44,25 @@ const declaredPairs = (keyword: string, rest: string): [string, string][] => {
 };
 
 /** An ARG or ENV value stays in the image's history and config, readable by anyone who pulls the image */
-export const bakesSecretIntoImage = (content: string): boolean =>
-  content.split('\n').some((line) => {
-    const instruction = line.trimStart();
-    const keyword = ARG_OR_ENV.exec(instruction);
+export const imageSecretVerdictsOf = (content: string): InfraVerdict[] =>
+  joinContinuations(content)
+    .split('\n')
+    .flatMap((line) => {
+      const instruction = line.trimStart();
+      const keyword = ARG_OR_ENV.exec(instruction);
 
-    return (
-      keyword !== null &&
-      declaredPairs(keyword[1], instruction.slice(4)).some(([name, value]) =>
-        holdsLiteralSecret(name, value)
-      )
-    );
-  });
+      if (keyword === null) return [];
+
+      return declaredPairs(keyword[1], instruction.slice(4))
+        .map(([name, value]) => literalSecretVerdictOf(name, value))
+        .filter((verdict) => verdict !== null);
+    });
 
 const DOWNLOADER = /\b(?:curl|wget)\b/;
 
+/** An interpreter runs the script it reads from standard input only when no -c or -e hands it code of its own */
 const SHELL_STAGE =
-  /^\s{0,16}(?:sudo\s{1,16})?(?:(?:\/usr)?\/bin\/|\/usr\/bin\/env\s{1,16})?(?:sh|bash|zsh|dash|ash)\b/;
+  /^\s{0,16}(?:sudo(?:\s{1,16}-[\w-]{1,32}){0,8}\s{1,16})?(?:(?:\/usr)?\/bin\/|\/usr\/bin\/env\s{1,16})?(?:(?:sh|bash|zsh|dash|ash)\b|(?:python[\d.]{0,8}|php|perl|ruby|node)(?=\s{0,16}(?:-{1,2}(?:\s|$)|$)))/;
 
 const SHELL_RUNS_DOWNLOAD =
   /\b(?:sh|bash|zsh|dash|ash)\s{1,16}-c\s{1,16}["']?\$\([^)]{0,400}\b(?:curl|wget)\b|\b(?:sh|bash|zsh|dash|ash|source)\s{1,16}<\(\s{0,16}(?:curl|wget)\b/;
@@ -88,8 +80,7 @@ const pipesDownloadIntoShell = (line: string): boolean =>
     );
 
 export const hasCurlPipe = (content: string): boolean =>
-  content
-    .replace(/\\\s{0,16}\n/g, ' ')
+  joinContinuations(content)
     .split('\n')
     .some((line) =>
       line

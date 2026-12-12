@@ -14,11 +14,11 @@ This terrain is the **infrastructure a project declares as code** in Terraform, 
 
 ### Deterministic pre-pass
 
-Call `lagune_read` with `command` set to `infra`, adding `--dir` or `--file` to `arguments` to narrow it, or `--kind` (`terraform`, `dockerfile`, `github-actions`) and `--pattern` to score one snippet. It reads Terraform (`.tf`, `.tf.json`, `.hcl`), Dockerfiles, and the workflow and action YAML under `.github`. **Infrastructure risks found** exits non-zero, and **Infrastructure hardening advisories** is posture.
+Call `lagune_read` with `command` set to `infra`, adding `--dir` or `--file` to `arguments` to narrow it, or `--kind` (`terraform`, `dockerfile`, `github-actions`) and `--pattern` to score one snippet. It reads Terraform (`.tf`, `.tf.json`, `.hcl`), Dockerfiles, and the workflow and action YAML under `.github`. **Infrastructure risks found** exits non-zero, **Infrastructure to review manually** holds leads, and **Infrastructure hardening advisories** is posture.
 
 ### Access wider than its use
 
-An ingress rule admits `0.0.0.0/0` or `::/0` to a sensitive port, a database is `publicly_accessible`, a bucket ACL lets anyone write or read, or an `Allow` statement grants `"*"` as an action, resource, or principal, or uses `NotAction`, `NotResource`, or `NotPrincipal`. A public-read ACL is an advisory for a static site and a finding for a bucket holding private data. Judge grants wider than the app needs.
+An ingress rule admits `0.0.0.0/0` or `::/0` to a sensitive port, a database is `publicly_accessible`, a bucket's ACL or policy lets anyone write or read, or an `Allow` statement grants `"*"` as an action, resource, or principal, or uses `NotAction`, `NotResource`, or `NotPrincipal`. Public read suits a static site and is a finding for a bucket holding private data. A `"*"` resource is required by an action **AWS** cannot scope to a resource, such as `ecr:GetAuthorizationToken`, and is the key itself in a key policy, while an SCP or a VPC endpoint policy only caps grants. Judge grants wider than the app needs.
 
 Safer shape: admit each port only from the group or private range that needs it, keep databases and buckets private, and name each action and resource ARN the app uses.
 
@@ -34,7 +34,7 @@ Does not close it: moving the literal into a tracked `.tfvars` file, or a bare `
 
 ### Encryption left off
 
-A store sets an encryption attribute such as `encrypted` to `false`, or leaves encryption to an off default or a sibling module, which the hook never sees.
+A store sets an encryption attribute such as `encrypted` to `false`, or leaves encryption to an off default or a sibling module, which the hook never sees. Switching off a layer over always-on platform encryption, such as **Azure**'s infrastructure or host encryption, is not encryption off.
 
 Safer shape: set encryption on for every store.
 
@@ -74,7 +74,7 @@ Does not close it: `persist-credentials: false`.
 
 ### Self-hosted runner for fork pull requests
 
-A public repository runs a job a fork pull request triggers on a self-hosted runner. A private repository's runner is not a finding.
+A public repository runs a job a fork pull request triggers on a self-hosted runner. A private repository's runner is not a finding, and one of unknown visibility goes under Not determined.
 
 Safer shape: GitHub-hosted runners for every job a fork pull request triggers, or an ephemeral self-hosted runner with no internal network or credentials, behind approval for every outside contributor.
 
@@ -82,5 +82,5 @@ Does not close it: approval only for first-time contributors, or a persistent ru
 
 ## How to act on the result
 
-- **In detect (detection):** each entry under **Infrastructure risks found** is a finding, and an advisory goes to the user, never a finding by itself. Also record side quests under Not determined, each named by the resource, never by the finding's name: whether the applied infrastructure or rebuilt image matches each Terraform or Dockerfile finding's tightened declaration, whether each secret in a manifest was rotated, and whether each self-hosted runner is ephemeral, isolated, and behind approval for every outside contributor.
+- **In detect (detection):** each entry under **Infrastructure risks found** is a finding, a lead under **Infrastructure to review manually** becomes one only once reading confirms it, and an advisory goes to the user, never a finding by itself. Also record side quests under Not determined, each named by the resource, never by the finding's name: whether the applied infrastructure or rebuilt image matches each Terraform or Dockerfile finding's tightened declaration, whether each secret in a manifest was rotated, and, unless the repository is private, whether each self-hosted runner a fork pull request reaches is ephemeral, isolated, and behind approval for every outside contributor.
 - **In verify (proof):** the control holds once the declaration carries its block's safer shape, neither the code nor the record shows one of its decoys, and the hook lists no risk for it. The applied infrastructure, a rebuilt image, a runner's host, and a rotation lie outside the repository and never keep a finding open, not even as inconclusive: point the summary at detect's side quest for each.

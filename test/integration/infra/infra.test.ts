@@ -1,4 +1,5 @@
 import { describe, it, strict } from 'poku';
+import { HOOK_DEADLINE_SECONDS } from '../../../src/core/hook-deadline.js';
 import { analyze, classify } from '../../../src/hooks/infra/analyze.js';
 import { infraKindOf } from '../../../src/hooks/infra/kind.js';
 
@@ -50,39 +51,49 @@ describe('terraform findings', () => {
     );
   });
 
-  it('flags encryption disabled under any encryption attribute, never one commented out or enabled', () => {
+  it('flags encryption disabled under any encryption attribute, never one commented out, enabled, or an extra layer over the platform encryption', () => {
     const disabled = [
       'resource "aws_db_instance" "d" { storage_encrypted = false }',
       'resource "aws_ebs_volume" "v" { encrypted = false }',
       'resource "aws_elasticache_replication_group" "r" { at_rest_encryption_enabled = false }',
       'resource "aws_elasticsearch_domain" "e" { encrypt_at_rest { enabled = false } }',
+      'resource "aws_opensearch_domain" "o" { node_to_node_encryption { enabled = false } }',
+      'resource "aws_codebuild_project" "b" { artifacts { encryption_disabled = true } }',
     ].map((tf) => classify(tf, 'terraform'));
     const kept = [
       'resource "aws_db_instance" "d" { storage_encrypted = true }',
       '# storage_encrypted = false',
+      'resource "azurerm_storage_account" "s" { infrastructure_encryption_enabled = false }',
+      'resource "azurerm_kubernetes_cluster" "k" { default_node_pool { host_encryption_enabled = false } }',
+      'resource "azurerm_kusto_cluster" "k" { double_encryption_enabled = false }',
     ].map((tf) => analyze(tf, 'terraform').findings.length);
 
-    strict.deepStrictEqual(disabled, Array(4).fill('encryption-disabled'));
-    strict.deepStrictEqual(kept, [0, 0]);
+    strict.deepStrictEqual(disabled, Array(6).fill('encryption-disabled'));
+    strict.deepStrictEqual(kept, [0, 0, 0, 0, 0]);
   });
 
-  it('treats an Allow statement with NotAction, NotResource, or NotPrincipal as a wildcard, never a Deny one', () => {
+  it('treats an Allow statement with NotAction or NotPrincipal as a wildcard and one with NotResource as a lead, never a Deny one', () => {
     const allows = [
       'policy = jsonencode({ Statement = [{ Effect = "Allow", NotAction = "iam:*", Resource = "arn:aws:s3:::b/*" }] })',
       'statement {\n  not_actions = ["iam:*"]\n  resources   = ["arn:aws:s3:::b"]\n}',
-      '{"Statement":[{"Effect":"Allow","NotResource":"arn:aws:s3:::secret/*","Action":"s3:GetObject"}]}',
       'statement {\n  not_principals {\n    type        = "AWS"\n    identifiers = ["arn:aws:iam::1:root"]\n  }\n}',
+      '{"Statement":[{"Effect":"Allow","NotResource":"arn:aws:s3:::secret/*","Action":"s3:GetObject"}]}',
     ].map((tf) => classify(tf, 'terraform'));
     const denies = [
       'statement {\n  effect      = "Deny"\n  not_actions = ["s3:GetObject"]\n  resources   = ["arn:aws:s3:::b/*"]\n}',
       '{"Statement":[{"Effect":"Deny","NotAction":["s3:GetObject"],"Resource":"*"}]}',
-    ].map((tf) => analyze(tf, 'terraform').findings.length);
+    ].map((tf) => classify(tf, 'terraform'));
 
-    strict.deepStrictEqual(allows, Array(4).fill('iam-wildcard'));
-    strict.deepStrictEqual(denies, [0, 0]);
+    strict.deepStrictEqual(allows, [
+      'iam-wildcard',
+      'iam-wildcard',
+      'iam-wildcard',
+      'iam-broad-scope',
+    ]);
+    strict.deepStrictEqual(denies, ['safe', 'safe']);
   });
 
-  it('flags a public database and a public-write ACL, and advises on a public-read ACL', () => {
+  it('flags a public database and a public-write ACL, and leads a public-read ACL to a manual check', () => {
     const verdicts = [
       'resource "aws_db_instance" "d" { publicly_accessible = true }',
       'resource "aws_s3_bucket_acl" "a" { acl = "public-read-write" }',
@@ -105,27 +116,14 @@ describe('terraform findings', () => {
       'safe',
     ]);
     strict.strictEqual(readOnly.findings.length, 0);
-    strict.strictEqual(readOnly.advisory.length, 1);
-  });
-
-  it('flags a literal default on a secret-named variable, never one with no default or a reference', () => {
-    const literal =
-      'variable "db_password" {\n  sensitive = true\n  default   = "S3cr3tP4ss!xyz"\n}';
-    const kept = [
-      'variable "db_password" {\n  sensitive = true\n}',
-      'variable "region" {\n  default = "us-east-1-long"\n}',
-      'variable "api_token" {\n  default = "${var.other}"\n}',
-    ].map((tf) => analyze(tf, 'terraform').findings.length);
-
-    strict.strictEqual(classify(literal, 'terraform'), 'secret-in-data');
-    strict.deepStrictEqual(kept, [0, 0, 0]);
+    strict.strictEqual(readOnly.review.length, 1);
   });
 
   it('reads a wildcard in a jsonencode object or a Principal object, and judges each statement by its own effect', () => {
     const wildcards = [
       'policy = jsonencode({ Statement = [{ Effect = "Allow", Action = "*", Resource = "*" }] })',
-      'policy = jsonencode({ Statement = [{ Effect = "Allow", Principal = { AWS = "*" }, Action = "s3:GetObject" }] })',
-      '{"Statement":[{"Effect":"Allow","Principal":{"AWS":"*"},"Action":"s3:GetObject"}]}',
+      'policy = jsonencode({ Statement = [{ Effect = "Allow", Principal = { AWS = "*" }, Action = "s3:PutObject" }] })',
+      '{"Statement":[{"Effect":"Allow","Principal":{"AWS":"*"},"Action":"sts:AssumeRole"}]}',
       'statement {\n  effect    = "Allow"\n  actions   = ["*"]\n  resources = ["*"]\n}\nstatement {\n  effect    = "Deny"\n  actions   = ["s3:DeleteBucket"]\n}',
       'data "aws_iam_policy_document" "d" {\n  statement {\n    effect  = "Deny"\n    actions = ["s3:DeleteBucket"]\n  }\n  statement {\n    actions   = ["*"]\n    resources = ["*"]\n  }\n}',
     ].map((tf) => classify(tf, 'terraform'));
@@ -150,6 +148,126 @@ describe('terraform findings', () => {
       ),
       'safe'
     );
+  });
+});
+
+describe('an IAM wildcard earns the tier its statement supports', () => {
+  it('leads a resource wildcard, or a principal wildcard a condition may scope, to a manual check', () => {
+    const leads = [
+      'policy = jsonencode({\n  Statement = [{\n    Effect   = "Allow"\n    Action   = ["ecr:GetAuthorizationToken", "logs:PutLogEvents"]\n    Resource = "*"\n  }]\n})',
+      'data "aws_iam_policy_document" "exec" {\n  statement {\n    actions   = ["ecr:GetAuthorizationToken"]\n    resources = ["*"]\n  }\n}',
+      'assume_role_policy = jsonencode({\n  Statement = [{\n    Effect    = "Allow"\n    Principal = { AWS = "*" }\n    Action    = "sts:AssumeRole"\n    Condition = { StringEquals = { "aws:PrincipalOrgID" = "o-a1b2c3d4e5" } }\n  }]\n})',
+      'data "aws_iam_policy_document" "queue" {\n  statement {\n    effect = "Allow"\n    principals {\n      type        = "*"\n      identifiers = ["*"]\n    }\n    actions   = ["sqs:SendMessage"]\n    resources = ["arn:aws:sqs:*:*:queue"]\n    condition {\n      test     = "ArnEquals"\n      variable = "aws:SourceArn"\n      values   = [aws_s3_bucket.bucket.arn]\n    }\n  }\n}',
+      '{"Statement":[{"Effect":"Deny","Principal":"*","Action":"execute-api:Invoke","Resource":"execute-api:/*","Condition":{"StringNotEquals":{"aws:sourceVpce":"vpce-1a2b3c4d"}}},{"Effect":"Allow","Principal":"*","Action":"execute-api:Invoke","Resource":"execute-api:/*"}]}',
+    ].map((tf) => classify(tf, 'terraform'));
+
+    strict.deepStrictEqual(leads, Array(5).fill('iam-broad-scope'));
+  });
+
+  it('stays silent on the resource of a key policy and on a policy that only caps what IAM grants', () => {
+    const capped = [
+      'resource "aws_kms_key" "k" {\n  policy = jsonencode({\n    Statement = [{\n      Effect    = "Allow"\n      Principal = { AWS = "arn:aws:iam::111122223333:root" }\n      Action    = "kms:*"\n      Resource  = "*"\n    }]\n  })\n}',
+      'resource "aws_organizations_policy" "allow_list" {\n  content = jsonencode({\n    Statement = [{ Effect = "Allow", Action = ["s3:*", "ec2:*"], Resource = "*" }]\n  })\n}',
+      'resource "aws_vpc_endpoint_policy" "e" {\n  policy = jsonencode({\n    "Statement" : [{ "Effect" : "Allow", "Principal" : { "AWS" : "*" }, "Action" : ["dynamodb:*"], "Resource" : "*" }]\n  })\n}',
+    ].map((tf) => classify(tf, 'terraform'));
+
+    strict.deepStrictEqual(capped, ['safe', 'safe', 'safe']);
+  });
+
+  it('flags a principal wildcard inside a key policy', () => {
+    const tf =
+      'resource "aws_kms_key" "k" {\n  policy = jsonencode({\n    Statement = [{ Effect = "Allow", Principal = { AWS = "*" }, Action = "kms:Decrypt", Resource = "*" }]\n  })\n}';
+
+    strict.strictEqual(classify(tf, 'terraform'), 'iam-wildcard');
+  });
+
+  it('leads a bucket policy that lets anyone read its objects to a manual check, as a public-read ACL', () => {
+    const tf =
+      'resource "aws_s3_bucket_policy" "site" {\n  policy = jsonencode({\n    Statement = [{ Effect = "Allow", Principal = "*", Action = "s3:GetObject", Resource = "arn:aws:s3:::site/*" }]\n  })\n}';
+    const verdict = classify(tf, 'terraform');
+    const analysis = analyze(tf, 'terraform');
+
+    strict.strictEqual(verdict, 'public-read-policy');
+    strict.strictEqual(analysis.findings.length, 0);
+    strict.strictEqual(analysis.review.length, 1);
+  });
+
+  it('judges a crafted policy of Deny statements inside the hook deadline', () => {
+    const statement = `{ effect = "Deny"\n${'Action = "*"\n'.repeat(1500)}}\n`;
+    const started = performance.now();
+    const verdict = classify(statement.repeat(200), 'terraform');
+    const elapsed = performance.now() - started;
+
+    strict.strictEqual(verdict, 'safe');
+    strict(
+      elapsed < HOOK_DEADLINE_SECONDS * 1000,
+      `the judgment ran for ${elapsed}ms`
+    );
+  });
+});
+
+describe('a secret-named literal earns the tier the secrets checker gives it, on every path', () => {
+  const providerToken = `ghp_${'a1B2c3D4e5F6'.repeat(3)}`;
+
+  it('proves a provider credential bound to a secret-named ARG, ENV, attribute, or variable default', () => {
+    const verdicts = [
+      classify(`ENV GITHUB_TOKEN=${providerToken}`, 'dockerfile'),
+      classify(`ARG GITHUB_TOKEN="${providerToken}"`, 'dockerfile'),
+      classify(
+        `resource "github_actions_secret" "s" {\n  token = "${providerToken}"\n}`,
+        'terraform'
+      ),
+      classify(
+        `variable "github_token" {\n  default = "${providerToken}"\n}`,
+        'terraform'
+      ),
+    ];
+
+    strict.deepStrictEqual(verdicts, Array(4).fill('secret-in-data'));
+  });
+
+  it('leads any other literal bound to a secret-named ARG, ENV, attribute, or variable default to a manual check', () => {
+    const dockerfiles = [
+      'ENV DB_PASSWORD=hunter2hunter2',
+      'ARG API_TOKEN="abc123def456"',
+      'ENV DB_PASSWORD hunter2hunter2',
+      'ENV A=1 CLIENT_SECRET=s3cr3tvalue',
+      'ENV POSTGRES_PASSWORD=postgres',
+      'ENV DB_HOST=db \\\n    DB_PASSWORD=hunter2hunter2',
+    ].map((dockerfile) => classify(dockerfile, 'dockerfile'));
+    const terraform = [
+      'variable "db_password" {\n  sensitive = true\n  default   = "S3cr3tP4ss!xyz"\n}',
+      'resource "aws_db_instance" "d" {\n  db_password = "s3cr3tLiteralValue"\n}',
+    ].map((tf) => classify(tf, 'terraform'));
+
+    strict.deepStrictEqual(dockerfiles, Array(6).fill('possible-secret'));
+    strict.deepStrictEqual(terraform, Array(2).fill('possible-secret'));
+  });
+
+  it('stays silent on a placeholder, a public value, a reference, or a name that only mentions a secret', () => {
+    const dockerfiles = [
+      'ENV KC_DB_PASSWORD=<DBPASSWORD>',
+      'ENV AUTH_TOKEN=changeme',
+      'ARG NEXT_PUBLIC_MAPBOX_TOKEN=pk.eyJ1IjoiYWNtZSJ9.Zm9vYmFy',
+      'ENV DB_SECRET_ARN=arn:aws:secretsmanager:us-east-1:123456789012:secret:prod/db',
+      'ARG NPM_TOKEN',
+      'ENV DB_PASSWORD=$DB_PASSWORD',
+      'ENV DB_PASSWORD_FILE=/run/secrets/db',
+      'ENV TOKEN_URL=https://auth.example.com/token',
+      'ENV NODE_ENV=production',
+    ].map((dockerfile) => classify(dockerfile, 'dockerfile'));
+    const terraform = [
+      'variable "db_password" {\n  default = "changeme"\n}',
+      'variable "db_password" {\n  sensitive = true\n}',
+      'variable "api_token" {\n  default = "${var.other}"\n}',
+      'variable "token_url" {\n  default = "https://auth.example.com/oauth/token"\n}',
+      'variable "db_password_secret_name" {\n  default = "prod-db-password"\n}',
+      'variable "region" {\n  default = "us-east-1-long"\n}',
+      'resource "x" "y" {\n  password_policy = "strict-mode"\n}',
+    ].map((tf) => classify(tf, 'terraform'));
+
+    strict.deepStrictEqual(dockerfiles, Array(9).fill('safe'));
+    strict.deepStrictEqual(terraform, Array(7).fill('safe'));
   });
 });
 
@@ -182,7 +300,7 @@ describe('dockerfile findings and advisories', () => {
     );
   });
 
-  it('flags every download piped or substituted into a shell, never one saved, checked, and then run', () => {
+  it('flags every download piped or substituted into a shell or an interpreter, never one saved, checked, and then run, or parsed as data', () => {
     const unverified = [
       'RUN curl -fsSL https://x.io/i.sh | /bin/sh',
       'RUN curl -fsSL https://x.io/i.sh | /usr/bin/env bash',
@@ -191,34 +309,19 @@ describe('dockerfile findings and advisories', () => {
       'RUN bash <(curl -fsSL https://x.io/i.sh)',
       'RUN curl -fsSL https://x.io/i.sh | sh && sha256sum /usr/bin/tool',
       'RUN echo "abc  /tmp/x" | sha256sum -c - && curl -fsSL https://x.sh | bash',
+      'RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local/bin',
+      'RUN curl -sSL https://install.python-poetry.org | python3 -',
+      'RUN curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -',
     ].map((dockerfile) => classify(dockerfile, 'dockerfile'));
     const kept = [
       'RUN curl -fsSL https://x.io/i.sh -o i.sh && echo "abc  i.sh" | sha256sum -c - && sh i.sh',
       'RUN curl -fsSL https://x.io/i.sh -o i.sh && sha256sum -c i.sh.sha256 && cat i.sh | sh',
       'RUN curl -fsSL https://x.io/key.gpg | gpg --dearmor -o /usr/share/keyrings/x.gpg',
+      `RUN curl -s https://api.github.com/repos/x/y/releases/latest | python3 -c "import sys, json; print(json.load(sys.stdin)['tag_name'])"`,
     ].map((dockerfile) => analyze(dockerfile, 'dockerfile').findings.length);
 
-    strict.deepStrictEqual(unverified, Array(7).fill('curl-pipe'));
-    strict.deepStrictEqual(kept, [0, 0, 0]);
-  });
-
-  it('flags a secret-named ARG or ENV with a literal value, never a reference, a path, or a bare ARG', () => {
-    const baked = [
-      'ENV DB_PASSWORD=hunter2hunter2',
-      'ARG API_TOKEN="abc123def456"',
-      'ENV DB_PASSWORD hunter2hunter2',
-      'ENV A=1 CLIENT_SECRET=s3cr3tvalue',
-    ].map((dockerfile) => classify(dockerfile, 'dockerfile'));
-    const kept = [
-      'ARG NPM_TOKEN',
-      'ENV DB_PASSWORD=$DB_PASSWORD',
-      'ENV DB_PASSWORD_FILE=/run/secrets/db',
-      'ENV TOKEN_URL=https://auth.example.com/token',
-      'ENV NODE_ENV=production',
-    ].map((dockerfile) => analyze(dockerfile, 'dockerfile').findings.length);
-
-    strict.deepStrictEqual(baked, Array(4).fill('secret-in-data'));
-    strict.deepStrictEqual(kept, [0, 0, 0, 0, 0]);
+    strict.deepStrictEqual(unverified, Array(10).fill('curl-pipe'));
+    strict.deepStrictEqual(kept, [0, 0, 0, 0]);
   });
 
   it('treats a mutable base tag as an advisory, not a finding', () => {
@@ -271,6 +374,38 @@ run: echo "$BRANCH"`;
       'script-injection'
     );
     strict.strictEqual(analyze(mapped, 'github-actions').findings.length, 0);
+  });
+
+  it("reads a run block only up to its step's next key, so a value mapped into env after it stays silent", () => {
+    const steps = [
+      'on: pull_request_target\njobs:\n  x:\n    steps:\n      - run: |\n          echo "$BRANCH"\n        env:\n          BRANCH: ${{ github.head_ref }}',
+      'on: pull_request_target\njobs:\n  x:\n    steps:\n      - run: |\n          echo "$TITLE"\n        env:\n          TITLE: ${{ github.event.pull_request.title }}',
+    ].map((wf) => classify(wf, 'github-actions'));
+
+    strict.deepStrictEqual(steps, ['safe', 'safe']);
+  });
+
+  it('flags a branch name from workflow_run.head_branch interpolated into a run block', () => {
+    const wf =
+      'on: workflow_run\njobs:\n  x:\n    steps:\n      - run: echo "${{ github.event.workflow_run.head_branch }}"';
+
+    strict.strictEqual(classify(wf, 'github-actions'), 'script-injection');
+  });
+
+  it('reads github.head_ref only where a pull request or a calling workflow sets it', () => {
+    const steps =
+      'jobs:\n  x:\n    steps:\n      - run: echo "${{ github.head_ref || github.ref_name }}"';
+    const verdicts = [
+      'on:\n  push:\n    branches: [main]',
+      'on: [push, pull_request_target]',
+      'on:\n  workflow_call:',
+    ].map((triggers) => classify(`${triggers}\n${steps}`, 'github-actions'));
+
+    strict.deepStrictEqual(verdicts, [
+      'safe',
+      'script-injection',
+      'script-injection',
+    ]);
   });
 
   it('flags permissions: write-all', () => {
@@ -386,22 +521,6 @@ describe('terraform, dockerfile, and github-actions coverage gaps', () => {
       'policy = jsonencode({ Statement = [{ Effect = "Allow", "Action": ["*"], "Resource": "arn" }] })';
 
     strict.strictEqual(classify(tf, 'terraform'), 'iam-wildcard');
-  });
-
-  it('flags a hardcoded secret in a prefixed attribute name', () => {
-    const tf = `resource "aws_db_instance" "d" {
-  db_password = "s3cr3tLiteralValue"
-}`;
-
-    strict.strictEqual(classify(tf, 'terraform'), 'secret-in-data');
-  });
-
-  it('does not flag a non-secret attribute that ends in a keyword', () => {
-    const tf = `resource "x" "y" {
-  password_policy = "strict-mode"
-}`;
-
-    strict.strictEqual(analyze(tf, 'terraform').findings.length, 0);
   });
 
   it('does not flag a final stage that installs as root then drops privilege', () => {

@@ -149,11 +149,11 @@ const isSet = (value: string): boolean =>
 const isTokenCount = (key: string, value: string): boolean =>
   TOKEN_VARIABLE.test(key) && COUNT.test(value);
 
-const setsSecretVariable = ([key, value]: ConfigEntry): boolean =>
-  !PUBLIC_VARIABLE.test(key) &&
-  SECRET_VARIABLE.test(key) &&
-  isSet(value) &&
-  !isTokenCount(key, value);
+export const namesSecretVariable = (key: string): boolean =>
+  !PUBLIC_VARIABLE.test(key) && SECRET_VARIABLE.test(key);
+
+export const setsSecretVariable = ([key, value]: ConfigEntry): boolean =>
+  namesSecretVariable(key) && isSet(value) && !isTokenCount(key, value);
 
 const valueTierOf = (line: string): EvidenceTier | null =>
   SIGNATURES.some((rule) => rule.regex.test(line))

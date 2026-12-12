@@ -1,11 +1,29 @@
-import type { InfraKind, InfraVerdict } from '../../types/hooks/infra.js';
-import type { FileAnalysis } from '../../types/scan.js';
+import type {
+  InfraKind,
+  InfraReading,
+  InfraVerdict,
+} from '../../types/hooks/infra.js';
+import type { FileAnalysis, RuleSeverity } from '../../types/scan.js';
 import { analysisBySeverity } from '../../core/scan/driver.js';
 import { infraKindOf } from './kind.js';
-import { RULES } from './rules.js';
+import { JUDGES, RULES } from './rules.js';
 
-export const analyze = (content: string, kind: InfraKind): FileAnalysis =>
-  analysisBySeverity(RULES[kind].filter((rule) => rule.test(content)));
+const SEVERITY_ORDER: readonly RuleSeverity[] = [
+  'finding',
+  'review',
+  'advisory',
+];
+
+const readingOf = (content: string, kind: InfraKind): InfraReading => ({
+  content,
+  judged: new Set(JUDGES[kind](content)),
+});
+
+export const analyze = (content: string, kind: InfraKind): FileAnalysis => {
+  const reading = readingOf(content, kind);
+
+  return analysisBySeverity(RULES[kind].filter((rule) => rule.test(reading)));
+};
 
 export const analyzeInfra = (file: string, content: string): FileAnalysis => {
   const kind = infraKindOf(file);
@@ -16,15 +34,15 @@ export const analyzeInfra = (file: string, content: string): FileAnalysis => {
 };
 
 export const classify = (snippet: string, kind: InfraKind): InfraVerdict => {
-  const finding = RULES[kind].find(
-    (rule) => rule.severity === 'finding' && rule.test(snippet)
-  );
+  const reading = readingOf(snippet, kind);
 
-  if (finding !== undefined) return finding.tag;
+  for (const severity of SEVERITY_ORDER) {
+    const rule = RULES[kind].find(
+      (candidate) => candidate.severity === severity && candidate.test(reading)
+    );
 
-  const advisory = RULES[kind].find(
-    (rule) => rule.severity === 'advisory' && rule.test(snippet)
-  );
+    if (rule !== undefined) return rule.tag;
+  }
 
-  return advisory === undefined ? 'safe' : advisory.tag;
+  return 'safe';
 };

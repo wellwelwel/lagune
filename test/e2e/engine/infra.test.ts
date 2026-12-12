@@ -33,4 +33,34 @@ await describe('the infra hook runs through the engine', async () => {
     strict.ok(scan.stdout.includes('Infrastructure risks found:'));
     strict.strictEqual(scan.code, 1);
   });
+
+  await it('prints a lead under its own section without failing the run', async () => {
+    const workspace = await newWorkspace();
+
+    await writeFile(
+      join(workspace, 'Dockerfile'),
+      'FROM scratch\nENV POSTGRES_PASSWORD=postgres\n',
+      'utf8'
+    );
+
+    const scan = await runEngine(workspace, [
+      'read',
+      'infra',
+      '-f',
+      'Dockerfile',
+    ]);
+    const lead = await runEngine(workspace, [
+      'read',
+      'infra',
+      '-k',
+      'dockerfile',
+      '-p',
+      'ENV POSTGRES_PASSWORD=postgres',
+    ]);
+
+    strict.ok(scan.stdout.startsWith('Infrastructure to review manually:'));
+    strict.strictEqual(scan.code, 0);
+    strict.strictEqual(lead.stdout.trim(), 'possible-secret');
+    strict.strictEqual(lead.code, 0);
+  });
 });
