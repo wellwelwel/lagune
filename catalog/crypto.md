@@ -89,13 +89,13 @@ Safer shape: a constant-time comparison, such as `crypto.timingSafeEqual`, `hmac
 The key is:
 
 - written in source or a config, or committed to **Git**,
-- held in an environment variable, which leaks through `phpinfo()` and `/proc/self/environ`,
 - stored beside the data it protects, in the same database or directory,
-- stored in plaintext.
+- stored in plaintext,
+- held in an environment the project exposes, such as through a reachable `phpinfo()` page or a debug endpoint that dumps it, and that exposure is the finding.
 
-Safer shape: hold the key in an HSM, a cloud KMS, or a secrets vault, or encrypt it under a key-encrypting key held on another system (envelope encryption).
+Safer shape: the code reads the key at runtime from the environment or a secret store. An HSM, a cloud KMS, a vault, or envelope encryption under a key held on another system hardens a key for stored data further, but no finding requires it.
 
-Does not close it: moving the key into an environment variable, a config, or a file or table beside the data.
+Does not close it: moving the key into a config, or into a file or table beside the data.
 
 ### One key for several purposes
 
