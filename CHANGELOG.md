@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.23.0](https://github.com/wellwelwel/lagune/compare/v0.22.0...v0.23.0) (2026-12-12)
+
+
+### Features
+
+* **catalog:** flag an OAuth client that redeems a code at the wrong provider ([a8c2793](https://github.com/wellwelwel/lagune/commit/a8c2793d8a96d2ffc5be80a3fa8bdd39f0a70d6d))
+* **catalog:** organize the access-control specialization by attack vector ([a5d944b](https://github.com/wellwelwel/lagune/commit/a5d944bbc9cac409aad13329453b79f9234ad31b))
+* **catalog:** organize the browser specialization by attack vector ([916c163](https://github.com/wellwelwel/lagune/commit/916c163a0b864e37aa9e34414aac00c46888dc74))
+* **catalog:** organize the crypto specialization by attack vector ([a0df1e3](https://github.com/wellwelwel/lagune/commit/a0df1e3e1494c6b532c35942be558f745babe7d7))
+* **catalog:** organize the http-request specialization by attack vector ([9d6e320](https://github.com/wellwelwel/lagune/commit/9d6e3204fa2542c9226433e85cf6e8cbdeb5a702))
+* **catalog:** organize the infra specialization by attack vector and flag self-hosted runners serving fork pull requests ([a1ab35c](https://github.com/wellwelwel/lagune/commit/a1ab35ca60e2fffc2139c2aa40cc20c33e937f1a))
+* **catalog:** organize the path specialization by attack vector ([5059319](https://github.com/wellwelwel/lagune/commit/5059319ff0a7ec8c6a1a891fc1738d3643100921))
+* **catalog:** organize the regex specialization by attack vector and flag validators a crafted value slips past ([e5c4a92](https://github.com/wellwelwel/lagune/commit/e5c4a9232583e9f4a506c44f1042cfc09e3859fe))
+* **catalog:** organize the sql specialization by attack vector ([0e41d2a](https://github.com/wellwelwel/lagune/commit/0e41d2a45adaca2fb0c58c7a9c30f665d034f761))
+
+
+### Bug Fixes
+
+* **agent:** flag only real agent SDK calls and read a cap at the level the SDK reads it ([15805f3](https://github.com/wellwelwel/lagune/commit/15805f3ba1696fd96daad90f4e4ab75b0a3a5336))
+* **catalog:** route a Terraform or Dockerfile secret to the infra check by its real name ([1ad0ac6](https://github.com/wellwelwel/lagune/commit/1ad0ac624563b395fe8fac365bd9c97c2efc771f))
+* **cors:** flag an origin regex that leaves the host open at the end or has an unescaped dot ([d7b0157](https://github.com/wellwelwel/lagune/commit/d7b0157fb0d44531fbe193e365150e5eabfaed6a))
+* **cors:** review only origin patterns a call can match partially, and catch a dot left unescaped after a group ([4672545](https://github.com/wellwelwel/lagune/commit/4672545bd840e839f72bc3317d8358cf3b7e0fd8))
+* **crypto:** flag RSA with no padding and lead RSA encryption with PKCS[#1](https://github.com/wellwelwel/lagune/issues/1) v1.5 padding ([c4ee0cd](https://github.com/wellwelwel/lagune/commit/c4ee0cdf911b7494f9de2ed196911644523e81af))
+* **crypto:** flag textbook RSA only at an RSA call and read a compared name in any order or case ([cc1ae0a](https://github.com/wellwelwel/lagune/commit/cc1ae0a7799e4a3e73231d5304e5dba04220aff3))
+* **crypto:** lead a variable-time comparison of a MAC or signature held in a compound name ([a0664a6](https://github.com/wellwelwel/lagune/commit/a0664a6f702c2d0e5f0f2faa625796613481f9fb))
+* **crypto:** lead a variable-time signature comparison and skip one against a literal ([1662d6d](https://github.com/wellwelwel/lagune/commit/1662d6dec71f86c4504ce7e571e3572d4f942674))
+* **crypto:** name the default RSA padding only in the Java and Kotlin lead ([94d377d](https://github.com/wellwelwel/lagune/commit/94d377d0c97727a9caa611746abcc2c117aebaf8))
+* **crypto:** read security words inside camelCase and snake_case names ([bc512c5](https://github.com/wellwelwel/lagune/commit/bc512c515094ff5eb32b90c5893cf4e47ca088c1))
+* **crypto:** treat a Java or Kotlin cipher named with no mode as ECB ([481ef3c](https://github.com/wellwelwel/lagune/commit/481ef3c4a47233dc9ab287204ee9ecf93b3d7b46))
+* **dashboard:** trim trailing separators from the served root in linear time ([123e669](https://github.com/wellwelwel/lagune/commit/123e669e08c0d02692412090665e5fdc371cd5e0))
+* **infra:** flag a Dockerfile ARG or ENV that bakes a literal secret into the image ([a6c7458](https://github.com/wellwelwel/lagune/commit/a6c745843b7496fe9ebadd41a45243aaa1f4726e))
+* **infra:** flag a download run in a shell through a path, a tee, or a command substitution ([f2d9812](https://github.com/wellwelwel/lagune/commit/f2d9812c2c8a4c22e5e238df46b7ed26b804648b))
+* **infra:** flag a literal secret held as a secret-named variable default ([4aa1c85](https://github.com/wellwelwel/lagune/commit/4aa1c85acbd4e078e58e45136356f6c22cc4adc6))
+* **infra:** flag a public database or a public-write bucket ACL and advise on a public-read one ([518a76d](https://github.com/wellwelwel/lagune/commit/518a76d495f1ca5fc2f277b8e094beecf8a58c09))
+* **infra:** flag encryption disabled under any Terraform encryption attribute ([c7fdf9e](https://github.com/wellwelwel/lagune/commit/c7fdf9ed7e44e22fb5c6637075f0af0e6f01c253))
+* **infra:** flag script injection through github.head_ref or a github-script body ([44ebe71](https://github.com/wellwelwel/lagune/commit/44ebe71f47d2f1ef2b4997c922d73e8c5afa7eba))
+* **infra:** judge each command alone so a check of another file never clears a piped download ([0544b56](https://github.com/wellwelwel/lagune/commit/0544b568abf70cc7cf6055239c0a2dcf53493595))
+* **infra:** read a standalone security group ingress rule resource ([004f468](https://github.com/wellwelwel/lagune/commit/004f468ee00658b99f962352b4b18f00e83092cf))
+* **infra:** read wildcards in jsonencode and Principal objects and judge each IAM statement by its own effect ([3ee5de6](https://github.com/wellwelwel/lagune/commit/3ee5de661336e5401b4c33d76a150dc7927a52f3))
+* **infra:** reserve failures for proven risks and review what the files cannot prove ([89c69ac](https://github.com/wellwelwel/lagune/commit/89c69ac4cd44899e1f5cc74e6411eefa84e6574d))
+* **infra:** treat an Allow statement with NotAction, NotResource, or NotPrincipal as an IAM wildcard ([bd6c171](https://github.com/wellwelwel/lagune/commit/bd6c1717b69df2ed926948550f5da69fd4ae743b))
+* **interpreter:** judge a YAML load by its own loader argument and call shell: true a shell ([95f100f](https://github.com/wellwelwel/lagune/commit/95f100ff7bae2f3d846aa2b916f127d40d2cb4f0))
+* **jwt:** fail on an algorithm the token chooses, never on one its key declares ([137bb17](https://github.com/wellwelwel/lagune/commit/137bb17a0da4e7f28949fc21633cd03f5214bb2b))
+* **regex:** judge each pattern by the engine that actually runs it ([c1dd6e6](https://github.com/wellwelwel/lagune/commit/c1dd6e60497f6fc2cf54d3a71986ff584fdb803f))
+* **regex:** judge each pattern with the flags its call or literal sets and leave a NonBacktracking regex alone ([c2f6aeb](https://github.com/wellwelwel/lagune/commit/c2f6aeb893410f885e54abae78711e44068510b9))
+* **regex:** leave a literal passed straight into a NonBacktracking regex alone on every path ([dff5da4](https://github.com/wellwelwel/lagune/commit/dff5da4ccc1666f68443d396c5fcf18db3bc351b))
+* **regex:** never fail a pattern that Go's regexp or Rust's regex runs ([4f9d25a](https://github.com/wellwelwel/lagune/commit/4f9d25a2028cd7f0d8ad1aab5463d5dceb101668))
+* **regex:** read a JavaScript regex literal whose character class holds a slash ([5a5cfcc](https://github.com/wellwelwel/lagune/commit/5a5cfcc122dd2f93b3e7d41a630e0bc1a4fae497))
+* **regex:** read a pattern spelled with a Python named group or a leading inline flag ([62a4f43](https://github.com/wellwelwel/lagune/commit/62a4f43bd0a4679371b4e44f3d076766ba60327f))
+* **regex:** read an Elixir sigil's interpolation only up to the next sigil, in linear time ([d214343](https://github.com/wellwelwel/lagune/commit/d214343d747fd8c0d195f037b92c0f3e14e28a9f))
+* **skills:** show tag examples the built-in catalog actually carries ([31e7db3](https://github.com/wellwelwel/lagune/commit/31e7db3af4fb56cf651b611e29874dba79080b22))
+
+
+### Performance Improvements
+
+* **infra:** read Dockerfile ARG and ENV lines with linear patterns ([daf9e63](https://github.com/wellwelwel/lagune/commit/daf9e63b8af5592268a1c98286ef95d822492917))
+* **infra:** read github.head_ref and secret-named variables with linear patterns ([42d43ef](https://github.com/wellwelwel/lagune/commit/42d43efb024e6f18c534f74adf9f05daf13f52f4))
+
 ## [0.22.0](https://github.com/wellwelwel/lagune/compare/v0.21.0...v0.22.0) (2026-12-10)
 
 
