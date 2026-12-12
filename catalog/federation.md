@@ -1,7 +1,7 @@
 # Identity federation vulnerabilities
 
 > - This knowledge extends your judgment. Apply what fits the project and keep reasoning beyond the list.
-> - Source: OWASP, <https://cheatsheetseries.owasp.org/> and <https://owasp.org/www-community/attacks/>.
+> - Source: OWASP, <https://cheatsheetseries.owasp.org/> and <https://owasp.org/www-community/attacks/>, with the **GitHub** Advisory Database entries GHSA-qwph-4952-7xr6, GHSA-hjrf-2m68-5959, and GHSA-6c5p-j8vq-pqhj for the JWT library releases.
 
 ## Rules
 
@@ -14,7 +14,7 @@ This terrain is a **proof of identity the application accepts**: a JWT it verifi
 
 ### Deterministic pre-pass
 
-Run the jwt hook first: call `lagune_read` with `command` set to `jwt` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It reads each file by its language's JWT library, for `javascript` (TypeScript included), `python`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`, and `csharp`, judges only the algorithm pin, and names each file once, with a line for each kind of call it holds. **Unsafe JWT verification found** is proof, and the hook exits non-zero: an allowlist that holds `none`, mixes an asymmetric algorithm with HMAC, or reads the token's own `alg`, or signature checking switched off. **JWT verification to review manually** holds leads: a verify call with no allowlist, in the call or in an options name the file declares and the call passes. A lead is a finding only once the release the lockfile resolves lets the token's `alg` choose for the key the call passes. **jsonwebtoken** and **jose** tie the algorithm to the key, and **PyJWT** 2 and later refuse to verify without a list, but **jsonwebtoken** before 9 accepts `none` when the key is empty. A Go `keyFunc` that checks `token.Method` pins the algorithm. To score one call, set `arguments` to `["--lang", "<LANGUAGE>", "--pattern", "<CALL>"]`: it prints `unsafe`, `unpinned`, `safe`, or `invalid` for a snippet with no verify call it knows, and exits non-zero only on `unsafe`.
+Run the jwt hook first: call `lagune_read` with `command` set to `jwt` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It reads each file by its language's JWT library, for `javascript` (TypeScript included), `python`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`, and `csharp`, judges only the algorithm pin, and names each file once, with a line for each kind of call it holds. **Unsafe JWT verification found** is proof, and the hook exits non-zero: an allowlist that holds `none`, mixes an asymmetric algorithm with HMAC, or reads the token's own `alg`, or signature checking switched off. **JWT verification to review manually** holds leads: a verify call with no allowlist the file can read, in the call or in a name it declares, or one that reads `alg` from a key or a config. A lead is a finding only once that `alg` comes from the token, or the release the lockfile resolves lets the token's `alg` choose for the key the call passes. **jsonwebtoken** 9 ties the algorithm to the key, **PyJWT** 2 and later refuse to verify without a list, and **ruby-jwt** accepts only `HS256` without one. **jsonwebtoken** before 9 accepts `none` when the key is empty, and verifies an asymmetric token as `HS256` when one key callback returns both kinds of key. **python-jose** without a list accepts any algorithm it supports, which before 3.4.0 lets an `HS256` token verify with an OpenSSH ECDSA public key. A Go `keyFunc` that checks `token.Method` pins the algorithm. To score one call, set `arguments` to `["--lang", "<LANGUAGE>", "--pattern", "<CALL>"]`: it prints `unsafe`, `unpinned`, `safe`, or `invalid` for a snippet with no verify call it knows, and exits non-zero only on `unsafe`.
 
 ### Algorithm or key the token picks
 
@@ -67,6 +67,14 @@ Does not close it: a substring, prefix, suffix, wildcard, or regex match, or a c
 A public client, such as a mobile or single-page app, that redeems a code with no PKCE lets whoever intercepts the code redeem it, and the implicit flow (`response_type=token`) puts the access token in the URL fragment, where history, `Referer`, and logs keep it. A client secret shipped in a public client is public.
 
 Safer shape: the authorization-code flow with PKCE (`S256`) for every client, and the client secret only on a server.
+
+### Code redeemed at the wrong provider (mix-up)
+
+A client that works with more than one provider, such as one a tenant registers for its own sign-on, and redeems each code at whichever provider the session names lets an attacker's provider forward the user to an honest one and receive the honest provider's code at its own token endpoint. A client with a single provider is not a finding.
+
+Safer shape: keep the issuer the request went to beside `state`, let no two providers share an issuer, and reject an authorization response whose `iss` (RFC 9207) is missing or not exactly that issuer, or give each provider a `redirect_uri` of its own and redeem a code only at the provider whose callback received it.
+
+Does not close it: `state`, PKCE, or `nonce`, the ID token's `iss` checked after the code is redeemed, or a `redirect_uri` for each provider while the callback still redeems at the provider the session names.
 
 ### Identity read from an unvalidated token
 

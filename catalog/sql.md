@@ -10,112 +10,136 @@
 
 ## What to look for
 
-This terrain is the **relational database the application queries**: the statement the code builds, the driver that carries it, the account it connects with, and the engine features that account can reach. A single unbound value is worth more here than almost anywhere else, because the engine that parses it also reads files, writes files, and on some engines runs commands. Non-relational stores stay with `interpreter`, key handling with `crypto`, connection secrets with `secrets`, the ownership rules a query is supposed to enforce with `access-control`, and the Supabase flavor of row-level security with `supabase`.
+This terrain is the **relational database the application queries**: the statement the code or the database builds, the driver and connection that carry it, the account it connects as and the engine features that account reaches, and what a query returns, logs, and costs. A non-relational store is `interpreter`, a connection credential and the file holding it are `secrets`, the ownership rule a query enforces is `access-control`, **Supabase**'s row-level security is `supabase`, TLS beyond the database connection is `transport`, and key handling and the personal data a dump would expose are `crypto`.
 
-### A query assembled as a string
+### Value pasted into a statement
 
-The statement is built by joining text with a value from outside the code, through concatenation, string interpolation, a format helper, a template, or a builder handed an already-finished string. Whatever the value contains is parsed as part of the statement, so it can close the literal it sits in and continue the query as instruction. The reach is the connection's reach: every table the account can read, every row it can change or delete, and on a permissive account the filesystem and the operating system underneath. The query does not have to show its output to be exploitable, since a **blind** finding recovers the same data one answer at a time through any difference the caller can observe, a changed page, an error, or a delay the engine was instructed to take. An endpoint that displays nothing is not evidence the risk is closed.
+Input reaches the statement as text, through concatenation, interpolation, a format helper, a template, or a builder handed a finished string. A value pasted into `LIMIT` or `OFFSET`, a list joined into `IN (...)`, and an argument pasted into the `CALL` of a sound procedure are the same sink. An endpoint that shows no result is still a finding: a blind injection reads data back through a changed page, an error, or a delay.
 
-Safer shape: bind every value as a parameter, so the engine receives the statement and its data separately and never parses the data as instruction. This is the first defense in OWASP's order, ahead of validation, and it holds whatever the value contains. Bind every variable value, including the ones that look harmless, because a value that is not attacker-controlled today becomes one after a refactor.
+Safer shape: bind every value as a parameter, the harmless-looking ones included, with one placeholder per list element or an array parameter (`= ANY($1)`), and a `LIMIT` the driver refuses to bind converted to an integer in code. Binding a joined list as one parameter is safe but matches nothing.
 
-Does not close it: escaping the value before pasting it in. OWASP marks escaping strongly discouraged and states it cannot guarantee protection in all situations, CWE-89 says manual escaping will not make an application secure, and the failure modes are concrete. An escape routine is specific to one engine and one configuration, a connection character set can absorb the escape character into a valid multi-byte character, an engine mode that turns off backslash escaping voids it entirely, and pattern wildcards are left untouched. Stripping quotes, rejecting keywords, and a web application firewall in front are the same class of decoy: they filter the text while the parser still receives the value.
+Does not close it:
 
-### The parts of a statement a parameter cannot reach
+- escaping the value (`addslashes`, `mysql_real_escape_string`, doubled quotes), which a GBK or Big5 connection charset or **MySQL**'s `NO_BACKSLASH_ESCAPES` defeats, and which leaves `%` and `_` alone,
+- stripping quotes, rejecting keywords, or a web application firewall.
 
-Binding covers values, never the structure around them. A table name, a column name, a schema name, and the sort direction cannot be parameters, so a request that chooses which column to sort by is either spliced in as text or does not work at all. The engines fail differently and neither failure is safe: one raises a syntax error, another accepts the placeholder and silently sorts by a constant string. A passing test therefore proves nothing here, and this is where a codebase that parameterizes everywhere still injects.
+### Identifier or document path from the request
 
-Safer shape: keep the structure in the code and let the request choose only a key into it, mapping a validated key to a code-defined name and rejecting anything absent from the map. Where a name genuinely must be dynamic, pass it through the engine's identifier-quoting facility rather than pasting it, remembering that quoting an identifier is not binding it, so the allow-list stays behind it. OWASP treats a request that picks its own table name as a design problem worth rewriting rather than guarding.
+The request chooses a table, column, schema, sort direction, or a path into a document column (`#>`, `jsonb_set`, `JSON_EXTRACT`). A placeholder cannot carry an identifier, and one bound in `ORDER BY` silently sorts by a constant, so a passing test proves nothing. A bound document path still reaches any key.
 
-Then there are the positions where binding is legal but easy to get wrong:
+Safer shape: map a request key to a code-defined name or path, and reject a key absent from the map.
 
-- **Row limits and offsets** bind on most engines. Where a driver refuses, convert the value to an integer in the code instead of pasting the text.
-- **A list of values** needs one placeholder per element, generated from the length of the list. Joining the elements into a single string and binding that as one parameter matches nothing, and joining them into the statement injects.
-- **A pattern match** binds the pattern as a value, yet the wildcards inside it stay meaningful. A user searching for a literal wildcard changes what the pattern matches, and a leading wildcard forces a full scan of the table. Escape the wildcards for the engine before binding.
-- **A path into a document column** is a string the engine parses a second time, so a path built from a request is its own injection surface even when the statement around it is bound.
+Does not close it: quoting the identifier (`escapeIdentifier`, `quote_ident`, `QUOTENAME`, doubled backticks) with no map behind it.
 
-### Binding that never reaches the engine
+### Wildcards in a bound pattern
 
-Some drivers assemble the finished statement themselves and send one complete string, so the code reads as parameterized while the engine receives concatenated text carrying the driver's own escaping. PHP's PDO does this by default on MySQL, and the emulation stays on until the connection explicitly turns it off. The consequence is sharpest when a hand-built fragment, an identifier or a clause, is mixed with bound parameters in the same statement: a crafted fragment can desynchronize the driver's own parser so that a placeholder character inside the fragment is mistaken for a real one and bound text lands where the code never intended. This survives passing the fragment through the driver's quoting function, which is why the rule is about mixing rather than about raw concatenation. The class was reported across several PDO drivers in 2025 and patched upstream.
+A value bound into `LIKE` keeps `%` and `_` as wildcards, so a code, token, or email looked up with `LIKE` matches any row a `%` reaches.
 
-Safer shape: turn client-side emulation off so the engine prepares the statement, keep the runtime and driver patched, and never mix a hand-built fragment with bound parameters in one statement. Read the connection options rather than the query code, since a framework or a configuration layer may set this either way without the query site showing it.
+Safer shape: compare with `=` where the value is exact, and otherwise escape `%`, `_`, and the escape character for the engine before binding.
 
-Does not close it: the presence of prepare and bind calls. Whether the binding reaches the engine is a connection setting, not a coding style, so the audit question is where the statement is assembled.
+### Binding the driver emulates
 
-### Values that come back out of the database
+Some drivers escape each bound value and splice it into the statement themselves. **PHP**'s **PDO** does so on **MySQL** until `PDO::ATTR_EMULATE_PREPARES` is `false`, and the **Node.js** `mysql` package always does, with a backslash escape the server's `NO_BACKSLASH_ESCAPES` voids. A fragment built from input beside bound parameters, such as a backtick-quoted column or a clause, also lets a crafted value make the driver bind a `?` inside the fragment, a class reported across **PDO** drivers in 2025 and patched upstream. Read the connection options, wherever a framework sets them, and the server's mode.
 
-A value the application stored earlier is untrusted when it is read back and used to build another query. This is **second-order** injection, and it defeats the usual mental model, where trust is decided at the edge and everything past it is clean. Storage is not a trust boundary, it is a place tainted data waits. The pattern is easy to miss because the write and the read are different features, so nothing at the vulnerable query site looks like input at all.
+Safer shape: the statement prepared by the engine (emulation off, or a driver that prepares on the server, such as `mysql2`'s `execute`), the runtime and driver patched, and no fragment built from input in a statement with bound parameters.
 
-Safer shape: treat every read from your own tables, and every value from a queue, a cache, or an internal service, as a source that must be bound like any request parameter. Trace the sink, not the origin.
+Does not close it: `prepare` and `execute` calls on an emulating connection, or a fragment passed through `PDO::quote` or escaped by hand.
 
-Does not close it: escaping on the way in. Escaping is consumed by the parser at insert time, so the stored value holds the original character and the escaping is simply gone by the time the value is read back and pasted into the next statement.
+### Value read back from the database
 
-### SQL the database builds for itself
+A value the application stored earlier, or one from a queue, a cache, or an internal service, is pasted into another query.
 
-Moving a query inside the database changes who assembles the string, not whether it is assembled. A stored procedure, function, or trigger that concatenates its arguments into a statement and executes it dynamically injects exactly like application code, and every engine offers the facility: an execute-immediate form, a dynamic execution procedure, a prepare-from-string statement. OWASP names this directly for auditors, telling them to look for dynamic execution inside procedure bodies, and CWE-89 warns that using these features to build and run query strings re-introduces the risk the procedure was supposed to remove. A sound procedure can also be called unsafely from the outside, with a user-controlled value pasted into the invocation.
+Safer shape: bind it like a request parameter, judging the sink rather than the origin.
 
-There is a second, quieter cost on some engines: making the application depend on procedures can push its account toward broader rights than it needed, so a breach that once yielded read access now yields the whole database.
+Does not close it: escaping it on the way in.
 
-Safer shape: keep procedure bodies static wherever possible, since a procedure that never builds a string needs no binding at all. Where dynamic SQL inside the database is unavoidable, use the engine's own binding form for the dynamic statement rather than pasting values into it, and treat any identifier inside that statement text by the allow-list rule above, optionally through the engine's identifier-quoting function. Grant the procedure only the rights it needs.
+### Dynamic SQL inside the database
 
-Does not close it: the fact that it is a stored procedure. OWASP treats procedures as equivalent to prepared statements only when implemented safely, meaning no unsafe dynamic construction inside, and the engine vendors say the same about their own dynamic-execution helpers: choosing the parameterized helper is not protection unless the parameters are actually declared and bound.
+A stored procedure, function, or trigger concatenates its arguments into a statement it executes, through `EXECUTE` in **PL/pgSQL**, `EXEC(@sql)` or `sp_executesql` in **SQL Server**, `EXECUTE IMMEDIATE` or `DBMS_SQL` in **Oracle**, or `PREPARE ... FROM` in **MySQL**.
 
-### The raw escape hatch in an ORM or query builder
+Safer shape: a static body, and where the SQL must be dynamic, each value bound through the engine's own form (`EXECUTE ... USING`, `sp_executesql` with declared parameters) and each identifier taken from a code-defined set, optionally quoted with `format('%I')`, `quote_ident`, or `QUOTENAME`. Grant the procedure only the rights it needs.
 
-Every ORM and query builder ships a door back to raw SQL, and it is the sink most likely to appear in a modern codebase. The names differ by ecosystem, yet the shape is constant: one call takes a safely-built query with bound values, its neighbor takes a string the caller assembled. A raw fragment appended to a condition, an ordering, or a grouping clause carries the whole risk of the first block while sitting inside code that otherwise looks safe, and reviewers skim past it because the surrounding file is full of safe calls. Some libraries make this harder to see by accepting a structured object whose keys or nested operators become query syntax, so a request body that arrives as an object rather than a string reshapes the query without any string concatenation appearing anywhere. Several such gaps have been assigned advisories in widely used builders.
+Does not close it: moving the query into a procedure, or a parameterized helper (`sp_executesql`, `format()`) with a value or identifier still concatenated or passed through `%s`.
 
-Safer shape: use the library's parameter form, which usually means the variant that takes the value separately from the fragment. Where a raw fragment is genuinely required, keep every variable part of it a bound parameter and every identifier an allow-listed, code-defined name. Constrain the shape of any request value that reaches a query builder to the type the field expects, so an object cannot arrive where a string was meant. Keep the library patched, since this class of gap is fixed in point releases.
+### Raw SQL through an ORM or query builder
 
-Does not close it: using an ORM. An ORM is safe for the queries it builds, and the raw call is precisely the place it stops building them.
+The library's door back to raw SQL, in a condition, an ordering, or a grouping, takes a string the caller assembled: `knex.raw`, `whereRaw`, or `orderByRaw`, **Sequelize**'s `literal` or `query`, **Prisma**'s `$queryRawUnsafe`, `$executeRawUnsafe`, or `Prisma.raw`, **TypeORM**'s `query`, **Django**'s `raw`, `extra`, or `RawSQL`, **SQLAlchemy**'s `text`, **ActiveRecord**'s `where`, `order`, or `find_by_sql` with interpolation, **MyBatis**'s `${}` (`#{}` binds), and a **JDBC** `Statement`, **JPA**, or **Hibernate** query built by concatenation. A raw call with its values bound is not a finding.
 
-### The account the application connects with
+Safer shape: the library's parameter form (`#{}`, a `PreparedStatement` with `?`, a tagged `$queryRaw`), and in a raw fragment every value bound and every identifier taken from a code-defined set, with the library patched.
 
-Injection decides whether an attacker can speak to the database, and the account decides what the database will do when they speak. A runtime account that is the built-in administrator, owns the schema, or holds rights to change it turns a read-only-looking finding into schema changes, data destruction, and on several engines file access. The signals are visible in code and configuration: a connection string using the administrative user, a framework setting that lets the application create or alter tables on startup, one credential shared by the application and its migrations.
+Does not close it: the rest of the query going through the ORM, a `PreparedStatement` prepared from a concatenated string, or **Prisma**'s `$queryRaw` or `$executeRaw` called as a function on a string the code built.
 
-Safer shape: give the runtime account only the data rights the application actually uses, and keep schema changes on a separate credential used by the migration step alone. Deny it ownership of the database, administrative rights over the instance, and any file-access privilege. Where the platform supports it, authenticate the connection through the platform's own identity instead of a stored password, which removes the credential rather than protecting it.
+### Request object that becomes query syntax
 
-Credentials belong outside the source and outside the repository. A configuration file must be unreadable to the web server, restricted to the user that needs it, and absent from version control.
+A request body parsed as JSON hands the query an object where a string was meant, and its keys or operators become syntax. The **Node.js** `mysql` package expands `{ "token": 1 }` bound to `token = ?` into ``token = `token` = 1``, and a **Prisma** filter takes an operator such as `{ "not": "" }`.
 
-### Row-level security that is on but bypassed
+Safer shape: check that each request value is the scalar type its field expects before it reaches the query, or turn the expansion off (`stringifyObjects: true`).
 
-Where the database itself enforces which rows a caller may see, the enforcement is only as good as the identity the connection carries. A policy is silently inert for the table's owner and for any account granted an explicit bypass, and it collapses entirely when the application connects through one shared, privileged account and decides ownership in its own code, because the database then sees a single trusted caller for every user. A pooled connection that carries the previous request's identity is the same failure with worse timing.
+### Over-privileged database account
 
-Safer shape: run application queries under an account that policies actually apply to, never the table owner, an administrator, or a bypass-granted role, and make the per-user identity part of the request's own session state rather than a value pasted into a query. On the live side, a normal user asking for another user's row must be refused.
+The application connects as an administrator (`root`, `sa`, `postgres`), as the schema's owner, or as an account allowed to change the schema. Its signs are an administrative user in a connection string, the application creating or altering tables on startup (`synchronize: true`, `ddl-auto=update`, `sync({ alter: true })`, migrations run at boot), and one credential shared by the application and its migrations.
 
-Does not close it: seeing that row-level security is enabled on the table. Enabled and enforced are different states, and the difference is the connecting account.
+Safer shape: a runtime account holding only the data rights the application uses, schema changes on a separate credential only the migration step uses, and no ownership of the database, administrative right over the instance, or file privilege. Where the platform supports it, connect through its identity instead of a stored password.
 
-### Engine features that reach files and the operating system
+### Row-level security the connection bypasses
 
-A relational engine is not only a query processor. Depending on the product and its configuration, it can read a file from the host into a table, write a result out to a path, load an extension, attach another database file, invoke a command interpreter, or run a program and consume its output. Those features are the reason an injection finding escalates from data disclosure to control of the host, and they are also standalone risks wherever the application enables them without needing them. This is largely a configuration surface, so audit it wherever the project keeps infrastructure definitions, container files, engine configuration, and startup scripts.
+A policy never applies to the table's owner, a superuser, or a role with `BYPASSRLS`, and a shared privileged account that checks ownership in the application's own code leaves the database one trusted caller. An identity set by a session-level `SET` on a pooled connection carries into the next request that borrows it.
 
-Safer shape: run the vendor's own hardening step, remove sample databases and default accounts, and confirm that command execution, runtime-loaded code, and file-access privileges are off for every account the application uses. Where server-side file access is genuinely required, scope it to a single directory rather than granting it outright. On several products these features ship disabled in current versions, which makes the check a drift detection rather than a fix, and finding one enabled is itself the finding.
+Safer shape: queries under an account the policies apply to, never a superuser or a `BYPASSRLS` role, and the table's owner only once `ALTER TABLE ... FORCE ROW LEVEL SECURITY` is set, with the user's identity set per transaction through a bound call (`set_config('app.user_id', $1, true)`), never pasted.
 
-### A file read where the client is the victim
+Does not close it: row-level security enabled on the table.
 
-One case inverts the usual direction. In the MySQL and MariaDB protocol, a local-file load is initiated by the **server**, which tells the client which file to send. A malicious, modified, or intercepted server can therefore request any file the client process can read, and in a web application the client is the web server, so the reach is the application's own configuration, keys, and credentials. This turns an injection finding into disclosure of the host's files, and it needs no privilege on the database at all.
+### Engine features that reach the host
 
-Preconditions keep this from being universal, and they must be checked before flagging. The capability has to be enabled on both sides, current MySQL ships it disabled by default while MariaDB's default differs, and driver defaults split, with most modern clients off and some older ones on. The auditable pattern is any connection option that turns it back on.
+A configuration, container file, grant, or startup script leaves an account a door to the host: a server-side file read or write (`LOAD DATA INFILE`, `SELECT ... INTO OUTFILE`, `COPY` to or from a file, `pg_read_file`, `OPENROWSET`, `UTL_FILE`), a command (`xp_cmdshell`, `COPY ... FROM PROGRAM`), code loaded at runtime (an untrusted procedural language, **SQLite**'s `load_extension`), or another database file attached (**SQLite**'s `ATTACH`). Its signs include the **MySQL** `FILE` privilege or `ALL PRIVILEGES ON *.*`, an empty `secure_file_priv`, the `pg_read_server_files`, `pg_write_server_files`, or `pg_execute_server_program` role, and `sp_configure` enabling `xp_cmdshell`. Most of these ship disabled, so one enabled is itself the finding.
 
-Safer shape: leave the client-side capability off. Where a legitimate import needs it, pin it to a single directory through the driver's own option, and connect only to servers whose certificate is verified. Note that server-side file restrictions do not help here, because the file being read is the client's.
+Safer shape: the vendor's hardening step, sample databases and default accounts removed, and command execution, runtime-loaded code, and file privileges off for every account the application uses, with any server-side file access it needs scoped to one directory.
 
-### The connection between the application and the database
+### Client file a rogue MySQL server reads
 
-An unencrypted connection exposes the credentials and every row in transit to anyone on the path. Encryption alone is not the control, though: a mode that encrypts without verifying the server's certificate and hostname still accepts an impostor, which is the same interception that makes the previous block work. The modes are named differently per engine and the weaker ones are frequently chosen because they connect without further setup, so read the actual mode rather than the presence of a TLS setting. Alongside this, check what the database listens on, since an engine bound to a public interface with a default port and a weak account is reachable without any application bug at all.
+In the **MySQL** and **MariaDB** protocol the server names the file `LOAD DATA LOCAL INFILE` sends, so a malicious or intercepted server reads any file the application can. Only the client's setting decides it, since a rogue server asks regardless. Look for a connection option that turns it on (`PDO::MYSQL_ATTR_LOCAL_INFILE`, `MYSQLI_OPT_LOCAL_INFILE`, `local_infile`, `allowLoadLocalInfile`, `allowAllFiles`) and for a driver whose default is on, such as the **Node.js** `mysql` package without `localInfile: false`.
 
-Safer shape: require encryption and full verification of the certificate chain and hostname, and keep the database on a private network reachable only by the services that need it. Transport specifics beyond the database live in `transport`.
+Safer shape: the client capability off, and where an import needs it, pinned to one directory through the driver's option (`PDO::MYSQL_ATTR_LOCAL_INFILE_DIRECTORY`, `allowLoadLocalInfileInPath`), with the server's certificate verified.
 
-### What the database hands back
+Does not close it: a server-side restriction, such as `secure_file_priv` or `local_infile` turned off on the server.
 
-Three exposures show up in ordinary, non-injectable code. An engine error returned to the caller carries table names, column names, and often the failing statement, handing an attacker the schema and turning a blind finding into a fast one. A query that selects every column ships password hashes, tokens, and personal data to layers that only needed a name, from where they reach logs, caches, and API responses. And query logging, slow-query logs, and ORM debug output write the statement and its values into files, so binding a value correctly still records it in plain text when the parameters are logged.
+### Database connection without verified TLS
 
-Safer shape: return a generic failure to the caller and keep the engine's message in the server-side log, select only the columns the feature uses, and keep statement logging off in production or configured to omit parameter values. Personal data that must be stored belongs in a form that limits the damage of a dump, which `crypto` covers.
+The connection runs in the clear (`sslmode=disable`, `Encrypt=false`) or skips checking the server's certificate and hostname: `sslmode=require` or `prefer`, **MySQL**'s `ssl-mode=REQUIRED`, `TrustServerCertificate=true`, **JDBC**'s `verifyServerCertificate=false` or `trustServerCertificate=true`, or `rejectUnauthorized: false`. **Prisma**'s query engine checks the certificate only with `sslaccept=strict`, whatever `sslmode` says.
 
-### Queries without a ceiling
+Safer shape: encryption with the certificate chain and hostname verified, such as `sslmode=verify-full`, `ssl-mode=VERIFY_IDENTITY`, or **Prisma**'s `sslaccept=strict`.
 
-A request that controls how much work the database does is a denial-of-service surface. An endpoint that returns every row of a growing table, a search that scans the whole table because its pattern starts with a wildcard, a filter that a caller can make arbitrarily expensive, and a transaction left open holding locks all consume the resource the whole application shares. A connection pool makes the failure abrupt: once its connections are held by slow queries, every other request queues behind them, so one expensive endpoint takes down features that never touch it.
+### Database reachable beyond its network
 
-Safer shape: bound the result set by default with pagination the caller cannot opt out of, set a statement timeout on the engine or the connection so a single query cannot run indefinitely, keep transactions short, and size the pool with a timeout that fails fast rather than queueing without limit.
+The engine is published past the services that need it: a container port mapping such as `3306:3306` or `5432:5432` on a public host, `listen_addresses = '*'` with a `pg_hba.conf` line admitting `0.0.0.0/0`, or a firewall rule open to the internet.
+
+Safer shape: the database on a private network, reachable only by the services that need it.
+
+### Database error returned to the caller
+
+A response carries the engine's error (`err.message`, the failing statement, a stack trace).
+
+Safer shape: a generic failure to the caller, with the engine's message kept in the server-side log.
+
+### Columns the feature never uses
+
+`SELECT *`, or an ORM entity returned whole, ships password hashes, tokens, and personal data into responses and logs.
+
+Safer shape: select only the columns the feature uses.
+
+### Statement values written to a log
+
+Statement logging (`log_statement = 'all'`, **MySQL**'s general or slow query log), an ORM's SQL or debug logging (`logging: console.log`, `debug: true`, **Hibernate**'s bind trace), or a query wrapper that logs its parameters records every bound value.
+
+Safer shape: statement logging off in production, or configured to omit parameter values.
+
+### Query without a ceiling
+
+The request decides how much work the database does: a listing that returns every row of a growing table, a page size the caller can raise without a maximum, a search whose pattern starts with `%`, a filter the caller can make arbitrarily expensive, or a transaction held open with its locks.
+
+Safer shape: pagination by default with a maximum page size the caller cannot exceed, a statement timeout on the engine or the connection (`statement_timeout`, `max_execution_time`), short transactions, and a pool that fails fast when no connection is free.
 
 ## How to act on the result
 
-- **In detect (detection):** each confirmed path from an untrusted value to a statement the engine parses, and each of the configuration risks above, is a finding, named by its risk block. Describe it in plain language: what it is (the value pasted into a query, the raw escape hatch, the over-privileged account, the enabled feature), why it matters (the concrete reach, from reading one table to controlling the host), and the evidence (the query site, the connection option, the configuration file). Trace the value: a statement built entirely from code-defined text is not a finding, and a value read back from your own database is. Where a risk depends on a version or a driver default, confirm the actual one in use before recording it. It flows through detect's normal steps and is tracked like any other finding. For each account finding, also record a side quest under Not determined asking whether the live database grants the runtime account only the rights the application uses, and for each row-level-security finding, one asking whether the live table refuses a normal user another user's row. Name the account or the table, never the finding's name, so each side quest outlives its finding.
-- **In verify (proof):** the control holds only when untrusted input can no longer change what the engine parses, **and** when the account behind the connection cannot exceed what the application needs. Proving one axis is not closure: flawless binding under an owner or administrator account is still open, and a least-privileged account under one concatenated identifier is still open. For the exposure and limit controls, confirm in the code that the caller gets a generic failure, every listing is paginated by default, and a statement timeout bounds each query. Neither the rights the live database grants nor its answer to a cross-user request keeps the finding open, not even as inconclusive, since both lie outside the repository. Instead, point the summary at detect's side quests, so the user never mistakes a closed finding for a database proven to enforce it. If the risk is not closed, record it as such and point back to harden.
+- **In detect (detection):** each path from an untrusted value to a statement the engine parses and each configuration the blocks name is a finding, named by its block. A statement assembled only from code-defined text is not a finding, and a value read back from the database is untrusted. Where a risk depends on a version or a driver default, confirm the one in use before recording it. For each account finding, also record a side quest under Not determined asking whether the live database grants the runtime account only the rights the application uses, and for each row-level-security finding, one asking whether the live table refuses a normal user another user's row. Name the account or the table, never the finding's name.
+- **In verify (proof):** a control holds once its block's safer shape is in place and none of its forms or decoys remains. An injection or account control holds only on both axes: every input on the path bound or mapped, and that connection's account holding only the rights the application needs. Flawless binding under an owner or administrator account stays open, and so does a least-privileged account while a query on its connection still pastes input. A row-level-security control holds once its policy applies to the connecting account, a forced table's owner included. Neither the live database's grants nor its answer to a cross-user request keeps a finding open, not even as inconclusive. Point the summary at detect's side quest for each account and table a closed control covers, so the user never mistakes it for a database proven to enforce it.

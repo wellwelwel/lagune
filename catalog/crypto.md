@@ -10,71 +10,100 @@
 
 ## What to look for
 
-This terrain is the **cryptography itself**: the algorithm that protects a secret, the randomness it draws on, and the key it depends on. The weakness shows only in the code, never at runtime. This terrain covers data **at rest** and the keys that protect it. Data **in transit** is `transport` (TLS), and **password** storage is `access-control` (a password hash like Argon2/bcrypt, never the reversible encryption discussed here).
+This terrain is the **cryptography itself**: the algorithm, mode, padding, and key that encrypt, sign, or digest data, the IV or nonce each encryption takes, how a MAC or digest is compared, the randomness behind every key and security token, and where each key lives. TLS for data in transit is `transport`, and password storage, which takes a slow salted hash such as Argon2 or bcrypt and never reversible encryption, is `access-control`.
 
 ### Deterministic pre-pass
 
-Before reading by hand, run the crypto hook. It is deterministic (regex over source, no runtime), and its verdict is literal.
+Run the crypto hook first: call `lagune_read` with `command` set to `crypto` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file. It reads source in the languages `--lang` takes: `javascript`, `python`, `go`, `java`, `kotlin`, `php`, `ruby`, `rust`, `csharp`, `c`, and `cpp`. **Weak cryptography found** lists DES, 3DES, RC4, Blowfish, RC2, ECB mode (including a **Java** or **Kotlin** cipher named with no mode), RSA with no padding, and **Node.js**'s IV-less `createCipher`: each is proof, and the hook exits non-zero. **Cryptography to review manually** holds leads to read by hand: an MD5 or SHA-1 digest, RSA encryption with PKCS#1 v1.5 padding, a non-cryptographic generator, and an equality check on a MAC or a signature. To score one construct, set `arguments` to `["--lang", "<LANGUAGE>", "--pattern", "<CODE>"]`, which prints `weak`, `review`, `invalid` (no cryptography), or `safe`, meaning only that it found nothing weak.
 
-Call `lagune_read` with `command` set to `crypto` to scan the whole project, or add `arguments` set to `["--dir", "<DIR>"]` for a directory or `["--file", "<FILE>"]` for a single file.
+The hook reads source only, never a config or environment file, and misses an algorithm named through a variable. It never judges a key, an IV or nonce, a key size, a key derivation, a generator's seed, or whether a mode authenticates.
 
-It is language-aware, reading each file by its own cryptographic APIs (javascript, python, go, java, kotlin, php, ruby, rust, csharp, c, cpp), so a construct from one language is never flagged in another. It prints up to two sections. **Weak cryptography found** is the finding set (DES/3DES/RC4/Blowfish/RC2, ECB mode): each is a broken cipher primitive, so it exits non-zero. **Cryptography to review manually** is a lead set the scanner cannot judge alone: an MD5/SHA-1 digest (broken where collision or preimage resistance matters, but legitimate as a plain checksum, so intent decides), a non-cryptographic RNG in a security context, or a timing-unsafe comparison. Read each by hand. A clean run prints a single line. Score one construct with `--pattern`, passing its language with `--lang`, in the `arguments` of the same call:
+### Broken or homegrown algorithm
 
-| `arguments`                                                                 | Verdict  |
-| --------------------------------------------------------------------------- | -------- |
-| `["--lang", "javascript", "--pattern", "createCipher(\"aes-256-cbc\", k)"]` | `weak`   |
-| `["--lang", "python", "--pattern", "hashlib.md5(data)"]`                    | `review` |
-| `["--lang", "go", "--pattern", "sha256.Sum256(data)"]`                      | `safe`   |
+The code relies on a homegrown cipher or hash, such as XOR with a fixed key, on DES, 3DES, RC4, Blowfish, or RC2, or on MD5 or SHA-1 where collision or preimage resistance matters, such as a signature or a tamper check. MD5 or SHA-1 as a plain checksum or cache key is not a finding.
 
-The hook guarantees the floor (these constructs exist). The sections below carry what it cannot decide (key management, IV reuse, RSA padding).
+Safer shape: a current standard algorithm from a vetted library, such as AES for symmetric encryption, Curve25519 or RSA for asymmetric, and SHA-256 or stronger for a digest.
 
-### Weak or homegrown algorithms
+### Undersized or password-derived key
 
-The code protects data with a cipher an attacker can break. The clearest tell is a **custom or homegrown algorithm**: a scheme that never survived public cryptanalysis. Beyond that, named-but-broken primitives are the common finding:
+A key is too short for how long the data must stay secret, or comes from a passphrase directly, padded or cut to length, or through one fast hash such as SHA-256.
 
-- **Broken or obsolete primitives:** DES/3DES, RC4, Blowfish for new work, or MD5/SHA-1 used where collision or preimage resistance matters. For symmetric encryption prefer **AES** (a key of at least 128 bits, ideally 256), for asymmetric prefer elliptic curve (**Curve25519**) or RSA with a key of at least 2048 bits.
-- **Insecure cipher mode:** **ECB** leaks structure (identical plaintext blocks produce identical ciphertext). Prefer an **authenticated mode (GCM or CCM)**, which guarantees integrity and authenticity alongside confidentiality. An unauthenticated mode (CTR, CBC) must be paired with a separate MAC using Encrypt-then-MAC, never left to provide confidentiality alone.
-- **RSA without random padding:** RSA encryption must enable **OAEP** padding. Textbook (no-padding) RSA is deterministic and falls to known-plaintext attacks.
-- **Undersized keys** for the data's lifetime, or a key derived from a password without a proper key-derivation function.
+Safer shape: AES keys of at least 128 bits (ideally 256), RSA keys of at least 2048 bits, and a passphrase turned into a key only through a password-based KDF, such as Argon2id, scrypt, or PBKDF2 at a current work factor, with a random salt.
 
-A subtler variant is correct primitives **applied wrong**: a fixed or reused initialization vector, a nonce repeated under the same key, one key used for everything. The library should generate IVs and handle mode details, so code that sets them by hand is itself a smell.
+### ECB or unauthenticated cipher mode
 
-Safer shape: use a vetted crypto library and let it choose modes and IVs, pick a current standard algorithm sized for how long the data must stay secret, never hand-roll a cipher or a mode, and encrypt as few fields as possible (the safest sensitive field is the one not stored).
+The code encrypts in ECB, or in CBC or CTR with no MAC.
 
-Does not close it: naming a strong algorithm. AES-256 in ECB leaks the plaintext's structure block by block, and AES-GCM with one nonce reused under the same key surrenders both confidentiality and integrity. The strength lives in the mode and in the values fed to it, so read those before accepting the primitive as the answer.
+Safer shape: an authenticated mode (GCM or CCM), or CBC or CTR with a MAC over the IV and the ciphertext, checked before decrypting (Encrypt-then-MAC).
+
+Does not close it:
+
+- a strong cipher in ECB, such as AES-256-ECB,
+- a MAC over the plaintext instead of the ciphertext,
+- GCM whose plaintext the code uses before the tag verifies, such as **Node.js**'s `decipher.update()` output acted on before `decipher.final()` succeeds, or a decipher that never calls `setAuthTag()` or `final()`.
+
+### Fixed or reused IV or nonce
+
+An IV or nonce is a constant, or repeats under the same key, such as a GCM nonce drawn once at startup.
+
+Safer shape: a fresh IV or nonce for every encryption, drawn by the library itself or, when the code sets it by hand, from a CSPRNG.
+
+Does not close it: AES-GCM with a nonce that repeats under the same key.
+
+### RSA encryption without OAEP
+
+RSA encryption runs with no padding (textbook RSA). Neither PKCS#1 v1.5 signing nor raw RSA behind a vetted padding routine, such as OpenSSL's OAEP or PSS padding, is a finding.
+
+Safer shape: OAEP padding.
+
+Does not close it: PKCS#1 v1.5 padding, or **Java**'s bare `RSA` transformation, whose default padding is not OAEP.
 
 ### Predictable randomness
 
-A security-sensitive value, an encryption key, an IV, a session ID, a CSRF or password-reset token, a nonce, is generated with a general-purpose (non-cryptographic) random source, so an attacker who guesses the generator's state can predict it. The unsafe call is the default in most languages and produces identical-looking output, so only the call site reveals it. Match the call against the language:
+A security value, such as an encryption key, an IV, a nonce, a session ID, or a CSRF or password-reset token, comes from a non-cryptographic generator. The hook flags a generator only within three lines of a security word, alone or inside a name such as `resetToken`, so an invite code escapes it. A cosmetic use, such as UI ordering or retry jitter, is not a finding, even when the hook lists it.
 
-| Language             | Unsafe (do not use for security)                         | Cryptographically secure                                            |
-| -------------------- | -------------------------------------------------------- | ------------------------------------------------------------------- |
-| JavaScript / Node.js | `Math.random()`                                          | `crypto.randomBytes()`, `crypto.randomInt()`, `crypto.randomUUID()` |
-| Python               | `random()`                                               | `secrets` module                                                    |
-| Java                 | `java.util.Random`, `Math.random()`, `ThreadLocalRandom` | `java.security.SecureRandom`, `UUID.randomUUID()`                   |
-| PHP                  | `rand()`, `mt_rand()`, `uniqid()`, `lcg_value()`         | `random_bytes()`, `random_int()`                                    |
-| Ruby                 | `rand()`, `Random`                                       | `SecureRandom`                                                      |
-| Go                   | `math/rand`                                              | `crypto/rand`                                                       |
-| Rust                 | `XorShiftRng`                                            | `ChaChaRng` and the other `rand` CSPRNGs                            |
-| .NET / C#            | `Random()`                                               | `RandomNumberGenerator`                                             |
-| C                    | `rand()`, `random()`                                     | `getrandom(2)`                                                      |
+| Language                     | Unsafe                                                   | CSPRNG                                                              |
+| ---------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------- |
+| **JavaScript** / **Node.js** | `Math.random()`                                          | `crypto.randomBytes()`, `crypto.randomInt()`, `crypto.randomUUID()` |
+| **Python**                   | the `random` module                                      | the `secrets` module                                                |
+| **Java**                     | `java.util.Random`, `Math.random()`, `ThreadLocalRandom` | `java.security.SecureRandom`, `UUID.randomUUID()`                   |
+| **PHP**                      | `rand()`, `mt_rand()`, `uniqid()`, `lcg_value()`         | `random_bytes()`, `random_int()`                                    |
+| **Ruby**                     | `rand()`, `Random`                                       | `SecureRandom`                                                      |
+| **Go**                       | `math/rand`                                              | `crypto/rand`                                                       |
+| **Rust**                     | `XorShiftRng`                                            | `ChaChaRng` and the other `rand` CSPRNGs                            |
+| **.NET** / **C#**            | `Random()`                                               | `RandomNumberGenerator`                                             |
+| **C**                        | `rand()`, `random()`                                     | `getrandom(2)`                                                      |
 
-One more trap: a **version-1 UUID** is not random (it encodes a timestamp and the host MAC address), and even a version-4 UUID is only as good as the generator behind it. Do not rely on a UUID as a secret unless it is drawn from a CSPRNG.
+Safer shape: draw every security value from the language's CSPRNG in the table.
 
-Safer shape: generate every security value from the language's cryptographically secure generator (CSPRNG) in the table, and reserve the fast non-secure generator for cosmetic uses (UI ordering, jitter).
+Does not close it: a CSPRNG seeded with a fixed value, such as `SecureRandom.getInstance("SHA1PRNG")` given `setSeed()` before its first use, or a UUID not drawn by a CSPRNG, above all a version-1 UUID.
 
-### Exposed or unmanaged keys
+### MAC or digest compared in variable time
 
-The cryptography can be flawless and still worthless when the key is reachable: the key, not the algorithm, is the real secret. The recurring findings are where the key lives and how the code handles it:
+The code checks a MAC, a signature, a digest, or a secret token such as an API key or a reset token with `==`, `equals`, `memcmp`, or another comparison that stops at the first differing byte. The hook flags one only on a value named `hmac`, `digest`, or `signature`, alone or inside a name such as `expectedSignature`, and on `mac` or `tag` in some languages, so a compared token escapes it. Such a name holding no secret, such as a release tag, is not a finding.
 
-- **Hardcoded or committed keys:** a key literal in the source, or checked into version control, is exposed to everyone with repo access and lives forever in history. Keys also should not sit in environment variables, which leak through diagnostic endpoints (`phpinfo()`) and `/proc/self/environ`.
-- **No separation of keys from data:** when the key sits next to the data it protects (same database, same directory), one breach (an SQL injection, a directory traversal) takes both. Store keys apart from the data, ideally on a different system.
-- **Plaintext key storage:** keys should be stored encrypted under a separate **key-encrypting key (KEK)**, with the data-encrypting key (DEK) protected by a KEK held elsewhere (envelope encryption). A KEK derived from a user passphrase via a KDF lets the passphrase change without re-encrypting the data.
-- **One key for everything:** a single key reused across purposes (encryption, signing, authentication) widens the blast radius of any one compromise and can weaken the primitives. Give each purpose its own key and keep keys independent.
+Safer shape: a constant-time comparison, such as `crypto.timingSafeEqual`, `hmac.compare_digest`, `MessageDigest.isEqual`, `hash_equals`, `hmac.Equal` or `subtle.ConstantTimeCompare`, `Rack::Utils.secure_compare`, `CryptographicOperations.FixedTimeEquals`, or `CRYPTO_memcmp`.
 
-Safer shape: keep keys out of source, config, and version control, and store them in a dedicated facility, an HSM, a cloud KMS, or a secrets vault. Apply the handling above: separate keys from their data, encrypt stored keys under a KEK, and scope each key to one purpose.
+### Exposed key or key stored with its data
+
+The key is:
+
+- written in source or a config, or committed to **Git**,
+- held in an environment variable, which leaks through `phpinfo()` and `/proc/self/environ`,
+- stored beside the data it protects, in the same database or directory,
+- stored in plaintext.
+
+Safer shape: hold the key in an HSM, a cloud KMS, or a secrets vault, or encrypt it under a key-encrypting key held on another system (envelope encryption).
+
+Does not close it: moving the key into an environment variable, a config, or a file or table beside the data.
+
+### One key for several purposes
+
+One key serves several purposes, such as encryption and signing or authentication.
+
+Safer shape: an independent key for each purpose.
 
 ## How to act on the result
 
-- **In detect (detection):** each weak or misused construction from the risk blocks above (for example, a security value drawn from a non-cryptographic random source) is a finding. Record what it is (the construction being abused), why it matters (the data it protects can be recovered, the token predicted, or the key stolen), and the evidence (the call, the algorithm, the key's location). It flows through detect's normal steps and is tracked like any other finding. For each hardcoded or committed key, also record a side quest under Not determined asking whether it has been rotated: name it by what it protects, never by its value or the finding's name, so the side quest outlives the finding.
-- **In verify (proof):** the control holds only when every axis above is sound at once: sound algorithm and mode, CSPRNG-sourced security values, and managed keys. Proving one axis is not closure: strong AES with its key in the working tree is still open, and a perfectly stored key behind `Math.random()` tokens is still open. Whether a key that reached a commit has been rotated never keeps the finding open, not even as inconclusive, since rotation happens outside the repository. Instead, point the summary at detect's rotation side quest, so the user never mistakes a closed finding for a safe key. If the risk is not closed, record it as such and point back to harden.
+- **In detect (detection):** each entry under **Weak cryptography found** is a finding, and so is each lead its block confirms. For each key written in source or committed to **Git**, also record a side quest under Not determined asking whether it has been rotated, named by what the key protects, never by its value or the finding's name.
+- **In verify (proof):** the control holds once the code carries its block's safer shape and none of its decoys, and no other block's pattern remains on the same data: strong AES with its key in the working tree stays open, and so does a well-kept key behind `Math.random()` tokens. Whether a key that reached a commit was rotated never keeps the finding open, not even as inconclusive: point the summary at detect's rotation side quest.
