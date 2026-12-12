@@ -58,6 +58,7 @@ const REGEX_CALLS: readonly RegexCall[] = deepFreeze([
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['python'],
+    matching: 'none',
   },
   {
     name: 're.findall',
@@ -70,12 +71,14 @@ const REGEX_CALLS: readonly RegexCall[] = deepFreeze([
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['python'],
+    matching: 'whole',
   },
   {
     name: 're.split',
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['python'],
+    matching: 'none',
   },
   {
     name: 're.finditer',
@@ -88,6 +91,7 @@ const REGEX_CALLS: readonly RegexCall[] = deepFreeze([
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['python'],
+    matching: 'none',
   },
   {
     name: 're_path',
@@ -112,6 +116,7 @@ const REGEX_CALLS: readonly RegexCall[] = deepFreeze([
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['java', 'kotlin', 'scala'],
+    matching: 'whole',
   },
   {
     name: 'new Regex',
@@ -220,18 +225,21 @@ const REGEX_CALLS: readonly RegexCall[] = deepFreeze([
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['php'],
+    matching: 'none',
   },
   {
     name: 'preg_split',
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['php'],
+    matching: 'none',
   },
   {
     name: 'preg_replace_callback',
     argumentIndex: 0,
     hasLiteralForm: false,
     languages: ['php'],
+    matching: 'none',
   },
   {
     name: 'preg_grep',
@@ -388,10 +396,26 @@ const STRING_METHODS: readonly MethodCall[] = deepFreeze([
     name: '.matches',
     argumentIndex: 0,
     languages: ['java', 'kotlin', 'scala'],
+    matching: 'whole',
   },
-  { name: '.replaceAll', argumentIndex: 0, languages: ['java', 'scala'] },
-  { name: '.replaceFirst', argumentIndex: 0, languages: ['java', 'scala'] },
-  { name: '.split', argumentIndex: 0, languages: ['java', 'scala'] },
+  {
+    name: '.replaceAll',
+    argumentIndex: 0,
+    languages: ['java', 'scala'],
+    matching: 'none',
+  },
+  {
+    name: '.replaceFirst',
+    argumentIndex: 0,
+    languages: ['java', 'scala'],
+    matching: 'none',
+  },
+  {
+    name: '.split',
+    argumentIndex: 0,
+    languages: ['java', 'scala'],
+    matching: 'none',
+  },
 ]);
 
 const RE2_RECEIVER = 'RE2::';

@@ -46,7 +46,7 @@ export const reachingNames = (
   return families;
 };
 
-const isNamed = (
+export const isNamed = (
   { names, label }: BoundCandidate,
   holds: (name: string) => boolean
 ): boolean => names.some(holds) || (label !== '' && holds(label));

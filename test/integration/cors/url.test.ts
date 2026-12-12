@@ -21,6 +21,9 @@ describe('originPatternFlaws names each way an attacker host slips past', () => 
     ['^https://app\\.example\\.com(?:[/?#]|$)?', [OPEN]],
     ['^https:\\/\\/app.example.com$', [DOT]],
     ['^https://(app.|www.)?example\\.com$', [DOT]],
+    ['^https://(app|www).example\\.com$', [DOT]],
+    ['^https://[a-z0-9-]+.example\\.com$', [DOT]],
+    ['^https://\\w+.example\\.com$', [DOT]],
     ['https://app.example.com', [OPEN, DOT]],
   ];
 
@@ -43,6 +46,8 @@ describe('originPatternFlaws leaves sound patterns alone', () => {
     'https://(?=[^"]{0,500}\\.git)[^"]{0,500}',
     'https://example\\.com/.*',
     '^https?://[^/]+',
+    'https?://(www\\.)?[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b([-a-zA-Z0-9()@:%_\\+.~#?&//=]*)',
+    '^(https?|ftp)://[^\\s/$.?#].[^\\s]*$',
     '(a+)+$',
     '^[a-z0-9_]{3,20}$',
   ];
@@ -50,5 +55,18 @@ describe('originPatternFlaws leaves sound patterns alone', () => {
   for (const source of sound)
     it(`passes ${JSON.stringify(source)}`, () => {
       strict.deepStrictEqual(originPatternFlaws(source), []);
+    });
+});
+
+describe('originPatternFlaws leaves the host end to a call that matches the whole value', () => {
+  const wholeValue: Array<[string, string[]]> = [
+    ['https://app\\.example\\.com', []],
+    ['https://app.example.com', [DOT]],
+    ['https://.*\\.example\\.com', [GREEDY]],
+  ];
+
+  for (const [source, flaws] of wholeValue)
+    it(`reads ${JSON.stringify(source)} matched whole`, () => {
+      strict.deepStrictEqual(originPatternFlaws(source, true), flaws);
     });
 });

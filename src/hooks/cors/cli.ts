@@ -21,7 +21,7 @@ const OPTIONS = {
 const HEADINGS: ReportHeadings = {
   sentinel: 'no bypassable origin allowlist found\n',
   findings: 'Bypassable origin allowlists found:',
-  review: 'Bypassable origin-allowlist patterns (review):',
+  review: 'Origin-allowlist patterns to review manually:',
 };
 
 const scoreOrigins = (origins: string[]): HookResult => {

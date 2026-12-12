@@ -2,13 +2,16 @@ import type {
   BoundCandidate,
   BoundString,
   CallMatch,
+  CallMatching,
   CallSite,
   ExtractedPatterns,
   LiteralMark,
   LiteralReader,
+  MethodCall,
   NamesByEngine,
   RegexCandidate,
   SourceGates,
+  SourceMatching,
   SourceReading,
   SourceToken,
 } from '../../types/hooks/regex.js';
@@ -16,7 +19,7 @@ import type { LanguageId } from '../../types/scan.js';
 import { boundStrings, calleeBefore } from './bindings.js';
 import { callMatches, callsOf, callsRe2, methodsOf } from './calls.js';
 import { decodeLiteral, isIdentifierChar, staticLiteralAt } from './lexer.js';
-import { readSource, slashAt, slashLiteralEnd } from './source.js';
+import { slashAt, slashLiteralEnd } from './source.js';
 
 const METACHARACTERS = /[.*+?^${}()|[\]\\]/;
 
@@ -122,6 +125,23 @@ const keep = (
 ): void => {
   out.set(readingKey({ source, flags }), { source, flags });
 };
+
+const recordMatching = (
+  uses: Map<string, SourceMatching>,
+  source: string,
+  matching: SourceMatching
+): void => {
+  const previous = uses.get(source);
+
+  uses.set(
+    source,
+    previous === undefined || previous === matching ? matching : 'partial'
+  );
+};
+
+const isSettled = (
+  entry: [string, SourceMatching]
+): entry is [string, CallMatching] => entry[1] !== 'partial';
 
 const flagsOf = (letters: readonly string[]): string =>
   [...new Set(letters)].toSorted().join('');
@@ -280,11 +300,12 @@ const collectDelimitedStrings: LiteralReader = ({ text, tokens }, out) => {
   }
 };
 
-/** Keeps each literal a regex call compiles, and records every literal it reads so the quoted strings never read it twice */
+/** Keeps each literal a regex call compiles with how the call matches it, and records every literal it reads so the quoted strings never read it twice */
 const collectCallArguments = (
   { code, bare, language }: SourceReading,
-  calls: readonly CallSite[],
+  calls: readonly MethodCall[],
   out: Map<string, RegexCandidate>,
+  uses: Map<string, SourceMatching>,
   read: Set<number>,
   dropsLinear: boolean
 ): void => {
@@ -298,11 +319,14 @@ const collectCallArguments = (
 
       if (dropsLinear && runsLinear(bare, match, literal.next)) continue;
 
+      const source = decodeLiteral(code, literal.open, literal.end, language);
+
       keep(
         out,
-        decodeLiteral(code, literal.open, literal.end, language),
+        source,
         flagsPassed(ownArguments(restOfCall(bare, literal.next), calls))
       );
+      recordMatching(uses, source, call.matching ?? 'partial');
     }
 };
 
@@ -390,6 +414,7 @@ export const extractPatterns = (
   const calls = [...callsOf(language), ...methodsOf(language)];
   const strings = boundStrings(source);
   const proven = new Map<string, RegexCandidate>();
+  const uses = new Map<string, SourceMatching>();
   const read = new Set<number>();
 
   (LITERAL_READERS[language] ?? collectSlashLiterals)(
@@ -397,7 +422,11 @@ export const extractPatterns = (
     proven,
     dropsLinear
   );
-  collectCallArguments(source, calls, proven, read, dropsLinear);
+
+  for (const literal of proven.values())
+    recordMatching(uses, literal.source, 'partial');
+
+  collectCallArguments(source, calls, proven, uses, read, dropsLinear);
 
   const linearOnly =
     dropsLinear && LINEAR_CALL.test(bare)
@@ -413,8 +442,12 @@ export const extractPatterns = (
           names.some((name) => linearOnly.has(name))))
   );
 
-  for (const { marked, candidate } of quoted)
-    if (marked) keep(proven, candidate.source, candidate.flags);
+  for (const { marked, candidate } of quoted) {
+    if (!marked) continue;
+
+    keep(proven, candidate.source, candidate.flags);
+    recordMatching(uses, candidate.source, 'partial');
+  }
 
   return {
     proven: [...proven.values()].filter(({ source }) => gates.proven(source)),
@@ -427,16 +460,6 @@ export const extractPatterns = (
       ...[...new Set(strings.map(({ names }) => names))].flat(),
       ...strings.map(({ label }) => label),
     ],
+    matching: new Map([...uses].filter(isSettled)),
   };
-};
-
-/** Pulls the distinct sources a file holds that read as a regex, compiled or only quoted, gated to its language */
-export const extractSources = (
-  text: string,
-  language: LanguageId,
-  gates: SourceGates = REGEX_GATES
-): string[] => {
-  const { proven, bound } = extractPatterns(readSource(text, language), gates);
-
-  return [...new Set([...proven, ...bound].map(({ source }) => source))];
 };

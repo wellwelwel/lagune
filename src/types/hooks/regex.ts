@@ -606,6 +606,7 @@ export type ExtractedPatterns = {
   proven: RegexCandidate[];
   bound: BoundCandidate[];
   names: string[];
+  matching: ReadonlyMap<string, CallMatching>;
 };
 
 export type LiteralReader = (
@@ -670,7 +671,14 @@ export type CallSite = {
 
 export type CallMatch = { name: number; argument: number };
 
-export type MethodCall = CallSite & { languages: readonly LanguageId[] };
+export type CallMatching = 'whole' | 'none';
+
+export type SourceMatching = CallMatching | 'partial';
+
+export type MethodCall = CallSite & {
+  languages: readonly LanguageId[];
+  matching?: CallMatching;
+};
 
 export type RegexCall = MethodCall & { hasLiteralForm: boolean };
 

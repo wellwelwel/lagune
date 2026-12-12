@@ -33,7 +33,7 @@ await describe('the cors hook runs through the engine', async () => {
 
     const scan = await runEngine(workspace, ['read', 'cors', '-f', 'cors.js']);
     strict.ok(
-      scan.stdout.includes('Bypassable origin-allowlist patterns (review):')
+      scan.stdout.includes('Origin-allowlist patterns to review manually:')
     );
     strict.ok(scan.stdout.includes('cors.js'));
     strict.ok(scan.stdout.includes('(greedy wildcard before the host'));

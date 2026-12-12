@@ -11,6 +11,14 @@ const SKELETON_SCHEME = /[a-z][a-z0-9?()|*+.-]{0,20}:\/\//gi;
 const GREEDY_BEFORE_HOST =
   /[a-z][a-z0-9?()|*+.-]{0,20}:\\?\/\\?\/[^/\n]{0,200}(?:\.\+|\.\*|\.\{\d{0,4},\})[^/\n]{0,200}\\\./i;
 
+const ORIGIN_START =
+  /^(?:\\A|\(\?[a-z]{1,6}\)|\(\?:|[\^(#/~!@%{]){0,8}[a-z][a-z0-9?()|*+.-]{0,20}:\\?\/\\?\//i;
+
+const BLANK = /\s/;
+
+/** Spring's port list for an allowed-origin glob, as in `https://*.example.com:[8080,8081]`, whose dots match only a dot */
+const PORT_LIST = /:\[(?:\*|\d+(?:,\d+)*)\]$/;
+
 const REGEX_EVIDENCE = /^\^|\$$|\\.|[()[\]|]|\.[*+?]/;
 
 const ESCAPE = /\\(.)/g;
@@ -46,7 +54,9 @@ const OPTIONAL = new Set(['?', '*']);
 
 const LABEL = /[a-z0-9]{2,}/i;
 
-const LABEL_DOT = /[a-z0-9]\.(?![*+?])/i;
+const LABEL_DOT = /[a-z0-9]\.(?![*+?])|[)_+*?]\.(?=[a-z0-9])/i;
+
+const OPTIONAL_GROUP = /\([^()]*\)[?*]/g;
 
 /** An origin is the whole `scheme://host[:port]`. A pattern that lets text follow its host, or lets a dot stand for any character, admits a host an attacker can register */
 const FLAWS: readonly OriginFlaw[] = [
@@ -56,8 +66,12 @@ const FLAWS: readonly OriginFlaw[] = [
   },
   {
     reason: 'host open at the end',
-    isIn: ({ hosts }) =>
-      hosts.some(({ host, bounded }) => !bounded && LABEL.test(host)),
+    isIn: ({ hosts, wholeValue }) =>
+      !wholeValue &&
+      hosts.some(
+        ({ host, bounded }) =>
+          !bounded && LABEL.test(host.replace(OPTIONAL_GROUP, ''))
+      ),
   },
   {
     reason: 'unescaped dot in the host',
@@ -169,11 +183,21 @@ const hostsOf = (source: string): HostReading[] =>
 export const hasScheme = (source: string): boolean => SCHEME.test(source);
 
 export const readsAsOriginPattern = (source: string): boolean =>
-  SCHEME.test(source) && REGEX_EVIDENCE.test(source);
+  ORIGIN_START.test(source) &&
+  !BLANK.test(source) &&
+  !PORT_LIST.test(source) &&
+  REGEX_EVIDENCE.test(source);
 
-/** Each flaw is a review lead: whether the pattern gates a trust decision, and whether its call matches the whole value, is undecidable from the text */
-export const originPatternFlaws = (source: string): string[] => {
-  const reading: OriginReading = { source, hosts: hostsOf(source) };
+/** Each flaw is a review lead: whether the pattern gates a trust decision is undecidable from the text */
+export const originPatternFlaws = (
+  source: string,
+  wholeValue = false
+): string[] => {
+  const reading: OriginReading = {
+    source,
+    hosts: hostsOf(source),
+    wholeValue,
+  };
 
   return FLAWS.filter(({ isIn }) => isIn(reading)).map(({ reason }) => reason);
 };

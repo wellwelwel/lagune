@@ -1,80 +1,76 @@
 import type { LanguageId } from '../../../src/types/scan.js';
 import { describe, it, strict } from 'poku';
-import {
-  extractPatterns,
-  extractSources,
-} from '../../../src/hooks/regex/extract.js';
+import { extractPatterns } from '../../../src/hooks/regex/extract.js';
 import { readSource } from '../../../src/hooks/regex/source.js';
 
-describe('extractSources is gated to each language', () => {
+const sourcesOf = (text: string, language: LanguageId): string[] => {
+  const { proven, bound } = extractPatterns(readSource(text, language));
+
+  return [...proven, ...bound].map(({ source }) => source);
+};
+
+describe('extractPatterns is gated to each language', () => {
   it('keeps a genuine JavaScript regex literal', () => {
-    strict.deepStrictEqual(
-      extractSources('const re = /(a+)+$/;', 'javascript'),
-      ['(a+)+$']
-    );
+    strict.deepStrictEqual(sourcesOf('const re = /(a+)+$/;', 'javascript'), [
+      '(a+)+$',
+    ]);
   });
 
   it('keeps a JavaScript literal whose character class holds a slash', () => {
     strict.deepStrictEqual(
-      extractSources('const re = /^(a+)+(?:[/?#]|$)/i;', 'javascript'),
+      sourcesOf('const re = /^(a+)+(?:[/?#]|$)/i;', 'javascript'),
       ['^(a+)+(?:[/?#]|$)']
     );
   });
 
   it('keeps an arrow-body regex literal', () => {
     strict.deepStrictEqual(
-      extractSources('const f = () => /(a+)+$/;', 'javascript'),
+      sourcesOf('const f = () => /(a+)+$/;', 'javascript'),
       ['(a+)+$']
     );
   });
 
   it('keeps a regex passed to a RegExp constructor or String method', () => {
     strict.deepStrictEqual(
-      extractSources('const re = new RegExp("(a+)+$");', 'javascript'),
+      sourcesOf('const re = new RegExp("(a+)+$");', 'javascript'),
       ['(a+)+$']
     );
-    strict.deepStrictEqual(extractSources('s.match("(a+)+$")', 'javascript'), [
+    strict.deepStrictEqual(sourcesOf('s.match("(a+)+$")', 'javascript'), [
       '(a+)+$',
     ]);
   });
 
   it('never scrapes a JavaScript template literal', () => {
     strict.deepStrictEqual(
-      extractSources('const x = `${a ? b : c} ${d}`;', 'javascript'),
+      sourcesOf('const x = `${a ? b : c} ${d}`;', 'javascript'),
       []
     );
   });
 
   it('never scrapes division or a slash comment in JavaScript', () => {
-    strict.deepStrictEqual(
-      extractSources('const n = a / b / c;', 'javascript'),
-      []
-    );
-    strict.deepStrictEqual(extractSources('/* (a+)+ */', 'javascript'), []);
-    strict.deepStrictEqual(extractSources('// match (a+)+', 'javascript'), []);
+    strict.deepStrictEqual(sourcesOf('const n = a / b / c;', 'javascript'), []);
+    strict.deepStrictEqual(sourcesOf('/* (a+)+ */', 'javascript'), []);
+    strict.deepStrictEqual(sourcesOf('// match (a+)+', 'javascript'), []);
   });
 
   it('drops a bare JavaScript string that is not a regex argument', () => {
     strict.deepStrictEqual(
-      extractSources('const x = "just a message";', 'javascript'),
+      sourcesOf('const x = "just a message";', 'javascript'),
       []
     );
-    strict.deepStrictEqual(
-      extractSources('const x = "(a+)+$";', 'javascript'),
-      []
-    );
+    strict.deepStrictEqual(sourcesOf('const x = "(a+)+$";', 'javascript'), []);
   });
 
   it('keeps an indirect literal in a constructor language', () => {
     strict.deepStrictEqual(
-      extractSources('pat = "(a+)+$"\nre.compile(pat)', 'python'),
+      sourcesOf('pat = "(a+)+$"\nre.compile(pat)', 'python'),
       ['(a+)+$']
     );
-    strict.deepStrictEqual(extractSources('p := "(a+)+$"', 'go'), ['(a+)+$']);
+    strict.deepStrictEqual(sourcesOf('p := "(a+)+$"', 'go'), ['(a+)+$']);
   });
 
   it('does not run across a newline inside a literal', () => {
-    strict.deepStrictEqual(extractSources('p = "(a+\n)+$"', 'python'), []);
+    strict.deepStrictEqual(sourcesOf('p = "(a+\n)+$"', 'python'), []);
   });
 });
 
