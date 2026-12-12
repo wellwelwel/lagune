@@ -46,6 +46,52 @@ describe('classify reports a cap of zero, infinity, or nothing as no cap at all'
   ]);
 });
 
+describe('classify reports a call whose only cap sits inside a nested setting as uncapped', () => {
+  expectAll('uncapped', [
+    [
+      'query({ prompt, options: { canUseTool: async (name, input, { signal }) => allow(signal) } })',
+      'javascript',
+    ],
+    [
+      'query({ prompt, options: { hooks: { PreToolUse: [{ hooks: [audit], timeout: 30 }] } } })',
+      'javascript',
+    ],
+    [
+      'query({ prompt, options: { agents: { reviewer: { prompt: "r", maxTurns: 3 } } } })',
+      'javascript',
+    ],
+    ['query({ prompt: "Fix the flaky test (timeout: 5s)" })', 'javascript'],
+    [
+      'query(prompt=p, options=ClaudeAgentOptions(agents={"r": AgentDefinition(prompt="r", max_turns=3)}))',
+      'python',
+    ],
+  ]);
+});
+
+describe('classify proves a call uncapped when the options the snippet declares for it hold no cap and never change', () => {
+  expectAll('uncapped', [
+    [
+      'const options = { allowedTools: ["Read"] };\nquery({ prompt, options })',
+      'javascript',
+    ],
+    [
+      'const options = { maxTurns: 0 };\nquery({ prompt, options })',
+      'javascript',
+    ],
+    [
+      'opts = ClaudeAgentOptions(allowed_tools=["Read"])\nquery(prompt=p, options=opts)',
+      'python',
+    ],
+  ]);
+});
+
+describe('classify reads a module-qualified Claude agent SDK call in Python like an imported one', () => {
+  expectAll('uncapped', [
+    ['claude_agent_sdk.query(prompt=p)', 'python'],
+    ['claude_agent_sdk.ClaudeSDKClient()', 'python'],
+  ]);
+});
+
 describe('classify reports an explicit removal of a default cap as uncapped', () => {
   expectAll('uncapped', [
     ['AgentExecutor(agent=a, tools=t, max_iterations=None)', 'python'],
@@ -104,11 +150,16 @@ describe('classify reports a call whose cap it cannot find as undetermined, neve
     ['query(args)', 'javascript'],
     ['query({ prompt, options: buildOptions() })', 'javascript'],
     [
-      'const options = { allowedTools: ["Read"] };\nquery({ prompt, options })',
+      'const options = { allowedTools: ["Read"] };\noptions.maxTurns = limit;\nquery({ prompt, options })',
       'javascript',
     ],
+    ['query({ prompt, options: { maxTurns: 3 }', 'javascript'],
     ['query(prompt=p, options=opts)', 'python'],
     ['ClaudeSDKClient(opts)', 'python'],
+    [
+      'opts = ClaudeAgentOptions(allowed_tools=["Read"])\nopts.max_turns = limit\nquery(prompt=p, options=opts)',
+      'python',
+    ],
   ]);
 });
 
@@ -117,7 +168,16 @@ describe('classify reports a non-runtime or single-step call as invalid', () => 
     ['generateText({ model, tools, prompt })', 'javascript'],
     ['streamText({ model: openai("gpt-4"), tools })', 'javascript'],
     ['db.query("SELECT 1")', 'javascript'],
+    ['pool.query({ text: "SELECT 1", values: [id] })', 'javascript'],
+    ['apollo.query({ query: GET_ISSUE, variables: { id } })', 'javascript'],
+    ['query(sql, [id])', 'javascript'],
     ['function query({ prompt }) {}', 'javascript'],
+    [
+      'class Agent { query({ prompt }) { return run({ prompt }); } }',
+      'javascript',
+    ],
+    ['query("SELECT count(*) FROM orders")', 'python'],
+    ['query(sql, order_id)', 'python'],
     ['const x = 1', 'javascript'],
     ['', 'javascript'],
     ['result = session.query(User).all()', 'python'],
@@ -252,6 +312,77 @@ describe('analyze settles each call by what the file shows', () => {
         `${CLAUDE_SDK_PYTHON}async def run(user_input):\n    async for message in query(prompt=user_input):\n        print(message)\n`
       ),
       [1, 0]
+    );
+  });
+
+  it('never lets one capped declaration of a name cover another that sets no cap', () => {
+    strict.deepStrictEqual(
+      sections(
+        'app.ts',
+        `${CLAUDE_SDK}const a = async (prompt) => {\n  const options = { maxTurns: 3 };\n  for await (const m of query({ prompt, options })) {}\n};\nconst b = async (prompt) => {\n  const options = { allowedTools: ["Bash"] };\n  for await (const m of query({ prompt, options })) {}\n};`
+      ),
+      [0, 1]
+    );
+  });
+
+  it('never reads a keyword argument laid on its own line as a declaration of the name', () => {
+    strict.deepStrictEqual(
+      sections(
+        'agent.py',
+        `${CLAUDE_SDK_PYTHON}async def a(text):\n    async for m in query(\n        prompt=text,\n        options=ClaudeAgentOptions(max_turns=3),\n    ):\n        print(m)\n\nasync def b(prompt, options):\n    async for m in query(prompt=prompt, options=options):\n        print(m)\n`
+      ),
+      [0, 1]
+    );
+  });
+
+  it('reads a call whose prompt is a template literal spanning lines', () => {
+    const prompt =
+      'prompt: `Answer in order:\n1) correctness\n2) security\n${diff}`';
+
+    strict.deepStrictEqual(
+      [
+        sections(
+          'app.ts',
+          `${CLAUDE_SDK}for await (const m of query({ ${prompt}, options: { maxTurns: 5 } })) {}`
+        ),
+        sections(
+          'app.ts',
+          `${CLAUDE_SDK}for await (const m of query({ ${prompt}, options: { allowedTools: ["Bash"] } })) {}`
+        ),
+      ],
+      [
+        [0, 0],
+        [1, 0],
+      ]
+    );
+  });
+
+  it('reads a Python call inside a block that bounds it in time as capped, and only that call', () => {
+    strict.deepStrictEqual(
+      [
+        sections(
+          'agent.py',
+          `${CLAUDE_SDK_PYTHON}async def run(p):\n    async with asyncio.timeout(120):\n        async for m in query(prompt=p):\n            print(m)\n`
+        ),
+        sections(
+          'agent.py',
+          `${CLAUDE_SDK_PYTHON}async def run(p):\n    with anyio.fail_after(120):\n        await warm_up()\n    async for m in query(prompt=p):\n        print(m)\n`
+        ),
+      ],
+      [
+        [0, 0],
+        [1, 0],
+      ]
+    );
+  });
+
+  it('reports a Python call that turns its turn limit off once', () => {
+    strict.strictEqual(
+      analyzeFor(
+        'python',
+        `${CLAUDE_SDK_PYTHON}query(prompt=p, options=ClaudeAgentOptions(max_turns=None))`
+      ).findings.length,
+      1
     );
   });
 });

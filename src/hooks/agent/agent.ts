@@ -1,9 +1,13 @@
 import type {
+  AgentCallee,
   AgentDialect,
   AgentRuntime,
   AgentSource,
   AgentVerdict,
   CallVerdict,
+  CapReach,
+  Carrier,
+  Carriers,
   CodeSpan,
   RuntimeVerdicts,
 } from '../../types/hooks/agent.js';
@@ -17,71 +21,90 @@ import {
   sdkImportOf,
   uncappedRulesOf,
 } from './patterns.js';
-import { bracketFrom, readAgentSource } from './source.js';
+import { bracketFrom, nextCodeChar, readAgentSource } from './source.js';
 
 const MAX_HOPS = 4;
 
-const hasCap = (
-  dialect: AgentDialect,
-  source: AgentSource,
-  span: CodeSpan
-): boolean => dialect.cap.test(source.code.slice(span.from, span.to));
+const BODY = '{';
 
-/** Whether a cap sits where the file declares one of the names, or a name those declarations pass the options on through */
-const capReached = (
-  dialect: AgentDialect,
-  source: AgentSource,
-  names: readonly string[],
-  seen: ReadonlySet<string>,
-  hops: number
-): boolean => {
-  const fresh = names.filter((name) => !seen.has(name));
-
-  if (hops === 0 || fresh.length === 0) return false;
-
-  const spans = fresh.flatMap((name) => source.declarations.get(name) ?? []);
-
-  if (spans.some((span) => hasCap(dialect, source, span))) return true;
-
-  return capReached(
-    dialect,
-    source,
-    spans.flatMap((span) => dialect.carriersOf(source, span).names),
-    new Set([...seen, ...fresh]),
-    hops - 1
-  );
-};
-
-/** A call proves its loop unbounded only when every option it takes is written in its own arguments */
-const callVerdict = (
-  dialect: AgentDialect,
-  source: AgentSource,
-  span: CodeSpan | null
-): CallVerdict => {
-  if (span === null) return 'undetermined';
-  if (hasCap(dialect, source, span)) return 'safe';
-
-  const { names, opaque } = dialect.carriersOf(source, span);
-
-  if (names.length === 0 && !opaque) return 'uncapped';
-
-  return capReached(dialect, source, names, new Set(), MAX_HOPS)
-    ? 'safe'
-    : 'undetermined';
-};
-
-const callVerdicts = (
-  runtime: AgentRuntime,
+/** A cap any carrier brings settles a call, and proof of none needs every value of each name read whole and never changed in place */
+const capResolver = (
   dialect: AgentDialect,
   source: AgentSource
-): CallVerdict[] =>
-  [...source.bare.matchAll(runtime.calls)].map((call) =>
-    callVerdict(
-      dialect,
-      source,
-      bracketFrom(source.bare, call.index + call[0].length - 1)
-    )
-  );
+): ((carriers: Carriers) => CapReach) => {
+  const settled = new Map<string, CapReach>();
+
+  const reachOf = (carriers: Carriers, hops: number): CapReach => {
+    if (carriers.capped) return 'safe';
+
+    const reaches = carriers.names.map((carrier) => nameReach(carrier, hops));
+
+    if (reaches.includes('safe')) return 'safe';
+
+    return !carriers.opaque && reaches.every((reach) => reach === 'uncapped')
+      ? 'uncapped'
+      : 'undetermined';
+  };
+
+  const valuesReach = (carrier: Carrier, hops: number): CapReach => {
+    const values = source.declarations.get(carrier.name);
+
+    if (hops === 0 || values === undefined) return 'undetermined';
+
+    const reaches = values.map((value) =>
+      reachOf(dialect.valueCarriers(source, value, carrier.level), hops - 1)
+    );
+
+    if (reaches.every((reach) => reach === 'safe')) return 'safe';
+
+    return reaches.every((reach) => reach === 'uncapped') &&
+      !source.written.has(carrier.name)
+      ? 'uncapped'
+      : 'undetermined';
+  };
+
+  const nameReach = (carrier: Carrier, hops: number): CapReach => {
+    const key = `${hops}:${carrier.level}:${carrier.name}`;
+    const known = settled.get(key);
+
+    if (known !== undefined) return known;
+
+    const reach = valuesReach(carrier, hops);
+
+    settled.set(key, reach);
+
+    return reach;
+  };
+
+  return (carriers) => reachOf(carriers, MAX_HOPS);
+};
+
+/** Never a method the file defines, nor a call whose arguments cannot hold the prompt the runtime requires */
+const isRuntimeCall = (
+  dialect: AgentDialect,
+  source: AgentSource,
+  callee: AgentCallee,
+  span: CodeSpan
+): boolean =>
+  nextCodeChar(source.bare, span.to + 1) !== BODY &&
+  (!callee.takesPrompt || dialect.carriesPrompt(source, span));
+
+const callJudge = (dialect: AgentDialect, source: AgentSource) => {
+  const bounded = dialect.timeBoundsOf(source.bare);
+  const reach = capResolver(dialect, source);
+
+  return (callee: AgentCallee): CallVerdict[] =>
+    [...source.bare.matchAll(callee.pattern)].flatMap((call): CallVerdict[] => {
+      const span = bracketFrom(source.bare, call.index + call[0].length - 1);
+
+      if (span !== null && !isRuntimeCall(dialect, source, callee, span))
+        return [];
+      if (bounded(call.index)) return ['safe'];
+      if (span === null) return ['unreadable'];
+
+      return [reach(dialect.callCarriers(source, span))];
+    });
+};
 
 const runtimeVerdicts = (
   runtimes: readonly AgentRuntime[],
@@ -91,11 +114,11 @@ const runtimeVerdicts = (
 ): RuntimeVerdicts[] => {
   if (runtimes.length === 0) return [];
 
-  const source = readAgentSource(content, language, dialect);
+  const judge = callJudge(dialect, readAgentSource(content, language, dialect));
 
   return runtimes.map((runtime) => ({
     runtime,
-    verdicts: callVerdicts(runtime, dialect, source),
+    verdicts: runtime.callees.flatMap((callee) => judge(callee)),
   }));
 };
 
@@ -122,27 +145,33 @@ export const analyzeFor = (
     runtime.imports.test(content)
   );
   const all = runtimeVerdicts(runtimes, dialect, content, language);
+  const fired = firedRules(content, uncappedRulesOf(language), language);
+  const unreported = all.filter(
+    ({ runtime }) =>
+      runtime.reportedBy === null || !fired.includes(runtime.reportedBy)
+  );
 
   return {
     findings: [
-      ...firedRules(content, uncappedRulesOf(language), language),
-      ...detailsWhere(all, 'uncapped', (runtime) => runtime.uncapped),
+      ...fired,
+      ...detailsWhere(unreported, 'uncapped', (runtime) => runtime.uncapped),
     ],
-    review: detailsWhere(
-      all,
-      'undetermined',
-      (runtime) => runtime.undetermined
-    ),
+    review: [
+      ...detailsWhere(all, 'undetermined', (runtime) => runtime.undetermined),
+      ...detailsWhere(all, 'unreadable', (runtime) => runtime.unreadable),
+    ],
     advisory: [],
   };
 };
 
 export const analyze = forDetectedLanguage(analyzeFor);
 
-const strongest = (verdicts: readonly CallVerdict[]): CallVerdict => {
+const strongest = (verdicts: readonly CallVerdict[]): AgentVerdict => {
   if (verdicts.includes('uncapped')) return 'uncapped';
 
-  return verdicts.includes('undetermined') ? 'undetermined' : 'safe';
+  return verdicts.includes('undetermined') || verdicts.includes('unreadable')
+    ? 'undetermined'
+    : 'safe';
 };
 
 export const classify = (
