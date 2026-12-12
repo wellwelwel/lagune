@@ -48,11 +48,11 @@ Safer shape: disable network access the function does not need, place functions 
 
 ### Secrets and supply chain in the function package
 
-Two deployment-time exposures. A **secret** hardcoded in the source or passed as a plain environment variable is readable by anyone who reads the code, the config, or the environment (env-var secrets are visible to the whole process and often to logs). A **dependency or layer** pulled into the deployment package runs with the function's permissions, so a compromised or unvetted package is code execution inside the function.
+Two deployment-time exposures. A **secret** written as a literal in the source or in a deployment config the repository holds is readable by anyone who reads the repository. A secret resolved into the function's environment at deploy time stays out of the repository, but anyone allowed to view the function's configuration can read it unless a customer managed key limits who can decrypt it. Since the project itself does not expose it, that risk is an advisory. A **dependency or layer** pulled into the deployment package runs with the function's permissions, so a compromised or unvetted package is code execution inside the function.
 
 Safer shapes, applied where they fit:
 
-- **Fetch secrets from a managed vault or parameter store at runtime** (with the platform's local caching extension where available) rather than environment variables, use ephemeral credentials (STS, workload identity federation), and rotate automatically. A hardcoded secret is the deterministic secret-scan finding, not a judgment call.
+- **Fetch secrets from a managed vault or parameter store at runtime** (with the platform's local caching extension where available), so only the function's own role can read them, use ephemeral credentials (STS, workload identity federation), and rotate automatically. This hardens a secret the code reads from its environment, which the `secrets` surface already accepts, so no finding requires it. A hardcoded secret is the deterministic secret-scan finding, not a judgment call.
 - **Vet and pin the deployment's dependencies and layers**, scan them (`npm audit`, `pip-audit`, `safety`), ship a minimal package, and validate layer integrity by checksum (the `dependency` specialization applied to the function bundle, and the `interpreter` surface's check on loaded code applied to each layer).
 - **Mask secrets and PII in logs**, since centralized function logs (CloudWatch, Azure Monitor, GCP Logging) otherwise persist whatever the handler prints (the log-as-evidence concern from the `interpreter` surface).
 
