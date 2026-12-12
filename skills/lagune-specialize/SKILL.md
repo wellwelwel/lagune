@@ -57,7 +57,7 @@ On a refine, apply these to the existing file rather than a blank one. Write no 
 
 ### Step 6: Propose tags, the user confirms
 
-Derive 2 to 4 tags by the same terrain principle as the name (Step 3): the terrain or ecosystem the specialization lives in, an abbreviation, its variation, the plain name, never the vulnerability itself. The built-ins set the shallow style: `regex` carries `RegExp`, `Regular Expression`; `javascript` carries `JavaScript`, `Node.js`, `Deno`, `Bun`; `browser` carries `Browser`, `DOM`, `Navigator`. Propose a flat list of candidate tags and let the user add and drop any freely, never a fixed set to pick one from. On a refine, start from the existing entry's tags and reconcile them the same way.
+Derive 2 to 4 tags by the same terrain principle as the name (Step 3): the terrain or ecosystem the specialization lives in, an abbreviation, its variation, the plain name, never the vulnerability itself. The built-ins set the shallow style: `c-cpp` carries `C` and `C++`, `javascript` carries `Node.js`, `Deno`, `Bun`, and `TypeScript`, and `browser` carries `DOM`, `Client-Side`, and `CSP`. Propose a flat list of candidate tags and let the user add and drop any freely, never a fixed set to pick one from. On a refine, start from the existing entry's tags and reconcile them the same way.
 
 ### Step 7: Write the files
 
