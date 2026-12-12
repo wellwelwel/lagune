@@ -1,0 +1,13 @@
+[package]
+name = "lagune-regex-core"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[dependencies]
+indexmap = "2"
+regex-syntax = { version = "0.8", default-features = false, features = ["std", "unicode"] }
+regress = "0.12"
+
+[dev-dependencies]
+serde_json = "1"

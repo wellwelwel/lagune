@@ -1,0 +1,13 @@
+[package]
+name = "lagune-regex"
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lagune-regex"
+path = "src/main.rs"
+
+[dependencies]
+lagune-regex-core = { path = "../core" }
+lagune-regex-scan = { path = "../scan" }

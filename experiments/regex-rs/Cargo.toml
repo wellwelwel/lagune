@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = ["core", "scan", "cli"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+publish = false
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+
