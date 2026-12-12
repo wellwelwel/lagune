@@ -35,7 +35,7 @@ const HOOKS: Record<CheckerName, HookMeta> = {
   },
   jwt: {
     label: 'JWT',
-    blurb: 'Detects unpinned JWT verification.',
+    blurb: 'Detects unsafe JWT verification.',
     icon: specializationIconName('federation'),
   },
   regex: {

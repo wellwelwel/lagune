@@ -21,6 +21,12 @@ describe('classify proves an unsafe allowlist or disabled verification across la
     ['jwt.decode(token, key, algorithms=["none"])', 'python'],
     ['jwt.decode(token, key, algorithms=[header["alg"]])', 'python'],
     ['jwt.decode(token, key, algorithms=header["alg"])', 'python'],
+    ['jwt.decode(token, key, algorithms=[header.get("alg")])', 'python'],
+    [
+      'jwt.decode(token, key, algorithms=jwt.get_unverified_header(token)["alg"])',
+      'python',
+    ],
+    ['JWT::decode($jwt, new Key($publicKeyPem, $header->alg))', 'php'],
     ['jwt.decode(token, key, options={"verify_signature": False})', 'python'],
     ['token, _, err := jwt.ParseUnverified(tokenString, claims)', 'go'],
     ['Jwts.parser().unsecured().build().parseClaimsJwt(jwt)', 'java'],
@@ -38,10 +44,48 @@ describe('classify leads a verify with no allowlist it can read to a version che
   expectAll('unpinned', [
     ['jwt.verify(token, secret)', 'javascript'],
     ['jwt.verify(token, key, options)', 'javascript'],
-    ['await jwtVerify(token, JWKS)', 'javascript'],
+    ['jwt.verify(token, key, { algorithms: ALLOWED })', 'javascript'],
     ['jwt.decode(token, key)', 'python'],
+    ['jwt.decode(token, key, algorithms=ALLOWED)', 'python'],
     ['token, err := jwt.Parse(tokenString, keyFunc)', 'go'],
     ['JWT.decode(token, key)', 'ruby'],
+  ]);
+});
+
+describe('classify leads an alg read from a key or a config to a manual check, never to proof', () => {
+  expectAll('unpinned', [
+    [
+      'jwt.verify(token, key.getPublicKey(), { algorithms: [key.alg] })',
+      'javascript',
+    ],
+    ['jwt.verify(token, key, { algorithms: [config.jwt.alg] })', 'javascript'],
+    ['jwt.decode(token, key, algorithms=[jwk["alg"]])', 'python'],
+  ]);
+});
+
+describe("classify follows the token's own alg into the name that holds it", () => {
+  expectAll('unsafe', [
+    [
+      'alg = jwt.get_unverified_header(token)["alg"]\njwt.decode(token, key, algorithms=[alg])',
+      'python',
+    ],
+    [
+      'const { alg } = jwt.decode(token, { complete: true }).header;\njwt.verify(token, key, { algorithms: [alg] })',
+      'javascript',
+    ],
+  ]);
+});
+
+describe('classify never reads a comment inside an allowlist as part of it', () => {
+  expectAll('safe', [
+    [
+      "jwt.verify(token, key, {\n  algorithms: [\n    'RS256', // never trust header.alg\n  ],\n})",
+      'javascript',
+    ],
+    [
+      'jwt.decode(\n    token,\n    key,\n    algorithms=["RS256",  # never header["alg"]\n    ],\n)',
+      'python',
+    ],
   ]);
 });
 
@@ -50,6 +94,22 @@ describe('classify reads the allowlist where the snippet declares the options a 
     [
       'const options = { algorithms: ["RS256"] };\n\n\n\n\n\n\njwt.verify(token, key, options)',
       'javascript',
+    ],
+    [
+      'const ALLOWED = ["RS256"];\njwt.verify(token, key, { algorithms: ALLOWED })',
+      'javascript',
+    ],
+    [
+      'const BASE = { algorithms: ["RS256"] };\njwt.verify(token, key, { ...BASE, audience })',
+      'javascript',
+    ],
+    [
+      'const options = { algorithms: ["RS256"] };\njwt.verify(token, key, options, (err, decoded) => {\n  if (err) {\n    return fail(err);\n  }\n\n  audit(decoded);\n  next(decoded);\n});',
+      'javascript',
+    ],
+    [
+      'var methods = []string{"RS256"}\njwt.Parse(s, keyFunc, jwt.WithValidMethods(methods))',
+      'go',
     ],
     [
       'options = {"algorithms": ["RS256"]}\n\n\n\n\n\n\njwt.decode(token, key, **options)',
@@ -65,6 +125,10 @@ describe('classify reads the allowlist where the snippet declares the options a 
       'const options = { algorithms: ["none"] };\n\n\n\n\n\n\njwt.verify(token, key, options)',
       'javascript',
     ],
+    [
+      'const ALLOWED = ["RS256", "HS256"];\njwt.verify(token, key, { algorithms: ALLOWED })',
+      'javascript',
+    ],
   ]);
 });
 
@@ -72,9 +136,13 @@ describe('classify reports a soundly or implicitly pinned verify as safe', () =>
   expectAll('safe', [
     ['jwt.verify(token, secret, { algorithms: ["HS256"] })', 'javascript'],
     ['await jwtVerify(token, key, { algorithms: ["RS256"] })', 'javascript'],
+    ['await jwtVerify(token, JWKS)', 'javascript'],
     ['jwt.decode(token, key, algorithms=["HS256"])', 'python'],
-    ['jwt.decode(token, key, algorithms=ALLOWED)', 'python'],
     ['jwt.Parse(t, kf, jwt.WithValidMethods([]string{"RS256"}))', 'go'],
+    [
+      'jwt.Parse(s, func(token *jwt.Token) (interface{}, error) {\n\tif _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {\n\t\treturn nil, errUnexpected\n\t}\n\treturn secret, nil\n})',
+      'go',
+    ],
     ['Jwts.parser().verifyWith(key).build().parseSignedClaims(jwt)', 'java'],
     ["JWT::decode($jwt, new Key($key, 'HS256'))", 'php'],
     ["JWT.decode(token, key, true, { algorithm: 'HS256' })", 'ruby'],
@@ -130,6 +198,30 @@ describe('analyze flags an unpinned verify across its option window', () => {
     strict.deepStrictEqual(
       [result.findings.length, result.review.length],
       [0, 0]
+    );
+  });
+
+  it('never lets a pin declared for one verify clear another that passes the same name', () => {
+    const result = analyze(
+      'auth.ts',
+      "exports.verifyAccess = (token) => {\n  const options = { algorithms: ['RS256'] };\n  return jwt.verify(token, PUBLIC_KEY, options);\n};\n\nexports.verifyLegacy = (token) => {\n  const options = { audience: 'legacy' };\n  return jwt.verify(token, LEGACY_SECRET, options);\n};"
+    );
+
+    strict.deepStrictEqual(
+      [result.findings.length, result.review.length],
+      [0, 1]
+    );
+  });
+
+  it('never reads a keyword argument of one decode as a declaration another decode passes', () => {
+    const result = analyze(
+      'auth.py',
+      'def verify_access(token):\n    return jwt.decode(\n        token,\n        key=PUBLIC_KEY,\n        algorithms=["RS256"],\n    )\n\ndef verify_legacy(token, key):\n    return jwt.decode(token, key)'
+    );
+
+    strict.deepStrictEqual(
+      [result.findings.length, result.review.length],
+      [0, 1]
     );
   });
 
