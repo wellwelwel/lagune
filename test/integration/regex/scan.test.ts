@@ -727,11 +727,11 @@ await describe('scan fails a string only on proof that it is a regular expressio
     });
 
     strict.deepStrictEqual(sightings(unsafe), [
-      'ecmascript/src/lib.rs:^(\\w+\\s?)*$',
-      'fancy/src/lib.rs:^(\\w+\\s?)*$',
-      'mixed/words.go:^([a-z]+-?)*$',
-      'pcre/words.go:^(\\w+\\s?)*$',
-      'rubex/words.go:^(\\w+\\s?)*$',
+      join('ecmascript', 'src', 'lib.rs') + ':^(\\w+\\s?)*$',
+      join('fancy', 'src', 'lib.rs') + ':^(\\w+\\s?)*$',
+      join('mixed', 'words.go') + ':^([a-z]+-?)*$',
+      join('pcre', 'words.go') + ':^(\\w+\\s?)*$',
+      join('rubex', 'words.go') + ':^(\\w+\\s?)*$',
     ]);
     strict.deepStrictEqual(unconfirmed, []);
     strict.deepStrictEqual(staticWrap, []);
@@ -758,8 +758,8 @@ await describe('scan fails a string only on proof that it is a regular expressio
 
       strict.deepStrictEqual(unsafe, []);
       strict.deepStrictEqual(sightings(unconfirmed), [
-        'crate/src/slug.rs:^(\\w+\\s?)*$',
-        'slug/patterns.go:^(\\w+\\s?)*$',
+        join('crate', 'src', 'slug.rs') + ':^(\\w+\\s?)*$',
+        join('slug', 'patterns.go') + ':^(\\w+\\s?)*$',
       ]);
     });
 
