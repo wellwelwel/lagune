@@ -52,8 +52,8 @@
     "react-icons": "^5.7.0",
     "react-typed": "^2.0.12",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.0.2",
-    "webpack-dev-server": "^6.4.0"
+    "typescript": "^7.1.2",
+    "webpack-dev-server": "^6.4.1"
   },
   "browserslist": {
     "production": [
